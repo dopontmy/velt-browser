@@ -1,0 +1,17 @@
+<!doctype html><html lang="hu"><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,system-ui;background:#0d0d10;color:#eee;height:86px;overflow:hidden}
+#tabs{display:flex;gap:4px;padding:6px 8px 0;align-items:center}.tab{background:#1c1c22;border:1px solid #2c2c35;border-bottom:0;border-radius:10px 10px 0 0;padding:7px 10px;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;font-size:13px}.tab.on{background:#26262f;color:#baa868}.tab b{margin-left:8px;color:#999}
+#bar{display:flex;gap:6px;padding:7px 8px;background:#17171c;border-top:1px solid #2c2c35}button{background:#26262f;color:#eee;border:1px solid #383844;border-radius:8px;padding:7px 11px;cursor:pointer}button:hover{border-color:#baa868;color:#baa868}
+#url{flex:1;background:#0d0d10;color:#fff;border:1px solid #383844;border-radius:18px;padding:8px 14px;outline:none}#url:focus{border-color:#baa868}.gold{color:#baa868;font-weight:700}
+</style><div id="tabs"></div><div id="bar">
+<button onclick="api.nav('back')">←</button><button onclick="api.nav('fwd')">→</button><button onclick="api.nav('reload')">⟳</button><button onclick="api.nav('home')">⌂</button>
+<input id="url" placeholder="Keresés vagy cím…"><button onclick="api.nav('bookmark')" title="Könyvjelző">★</button>
+<button id="shield" onclick="api.nav('adblock')" title="Reklámblokkoló">🛡</button><button onclick="api.nav('import')">Brave import</button>
+<button onclick="api.nav('zoomOut')">−</button><button onclick="api.nav('zoomIn')">+</button></div>
+<script>let S;const url=document.getElementById('url');
+url.onkeydown=e=>{if(e.key==='Enter')api.nav('go',url.value)};
+addEventListener('keydown',e=>{if(e.ctrlKey&&e.key==='t')api.nav('new');if(e.ctrlKey&&e.key==='l'){url.focus();url.select()}});
+api.onState(s=>{S=s;document.getElementById('tabs').innerHTML=s.tabs.map(t=>`<div class="tab ${t.id===s.active?'on':''}" onclick="api.nav('activate',${t.id})">${t.loading?'⟳ ':''}${t.title.replace(/</g,'&lt;')}<b onclick="event.stopPropagation();api.nav('close',${t.id})">×</b></div>`).join('')+`<button onclick="api.nav('new')">+</button><span class="gold" style="margin-left:auto">VeltBrowser</span>`;
+const a=s.tabs.find(t=>t.id===s.active);if(a&&document.activeElement!==url)url.value=a.url;
+document.getElementById('shield').style.opacity=s.settings.adblock?1:.35;document.getElementById('shield').title='Reklámblokkoló: '+(s.settings.adblock?'BE':'KI')+' · jelszavak: '+s.pwCount+' · könyvjelzők: '+s.bookmarks.length});
+</script></html>

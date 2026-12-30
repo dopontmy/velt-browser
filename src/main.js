@@ -1,0 +1,40 @@
+const {app,BrowserWindow,WebContentsView,ipcMain,dialog,safeStorage,session,shell,Menu}=require('electron');
+const fs=require('fs'),path=require('path'),os=require('os');
+const {parseBookmarksJson,parseBookmarksHtml,parsePasswordsCsv}=require('./importers');
+// D meghajtóra telepítéshez: portable, profil az exe mellett / D:\VeltBrowser ha létezik
+if(process.platform==='win32'){try{const d='D:\\VeltBrowser\\profile';fs.mkdirSync(d,{recursive:true});app.setPath('userData',d)}catch{}}
+app.commandLine.appendSwitch('enable-features','WebContentsForceDark');
+let win,tabs=[],active=null,nextId=1;
+const storeFile=()=>path.join(app.getPath('userData'),'domy-store.json');
+let store={bookmarks:[],history:[],settings:{homepage:'https://duckduckgo.com',search:'https://duckduckgo.com/?q=%s',adblock:true,sleepMinutes:5},passwordsEnc:null};
+try{Object.assign(store,JSON.parse(fs.readFileSync(storeFile(),'utf8')))}catch{}
+const save=()=>{try{fs.mkdirSync(path.dirname(storeFile()),{recursive:true});fs.writeFileSync(storeFile(),JSON.stringify(store))}catch(e){console.error(e)}};
+const BLOCK=['doubleclick.net','googlesyndication.com','googleadservices.com','adservice.google.','ads.youtube.com','facebook.com/tr','connect.facebook.net','analytics.twitter.com','scorecardresearch.com','taboola.com','outbrain.com','criteo.com','amazon-adsystem.com'];
+function setupSession(){const s=session.defaultSession;s.webRequest.onBeforeRequest((d,cb)=>{if(store.settings.adblock&&BLOCK.some(b=>d.url.includes(b)))return cb({cancel:true});cb({})});
+ s.on('will-download',(e,item)=>{item.setSavePath(path.join(app.getPath('downloads'),item.getFilename()));item.once('done',()=>sendState())});}
+function sendState(){if(!win)return;win.webContents.send('state',{tabs:tabs.map(t=>({id:t.id,title:t.title||'Új fül',url:t.url||'',loading:t.loading,muted:t.view?.webContents.isAudioMuted()})),active,bookmarks:store.bookmarks,history:store.history.slice(0,50),settings:store.settings,pwCount:getPasswords().length})}
+function bounds(){const [w,h]=win.getContentSize();return{x:0,y:86,width:w,height:h-86}}
+function createTab(url){const view=new WebContentsView({webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});const t={id:nextId++,view,title:'Új fül',url:url||store.settings.homepage,loading:false,last:Date.now()};tabs.push(t);win.contentView.addChildView(view);
+ const wc=view.webContents;wc.setWindowOpenHandler(({url})=>{createTab(url);return{action:'deny'}});
+ wc.on('page-title-updated',(e,title)=>{t.title=title;sendState()});
+ wc.on('did-navigate',(e,u)=>{t.url=u;store.history.unshift({url:u,title:t.title,at:Date.now()});store.history=store.history.slice(0,500);save();sendState()});
+ wc.on('did-navigate-in-page',(e,u)=>{t.url=u;sendState()});
+ wc.on('did-start-loading',()=>{t.loading=true;sendState()});wc.on('did-stop-loading',()=>{t.loading=false;autofill(t);sendState()});
+ wc.on('context-menu',(e,p)=>{Menu.buildFromTemplate([{label:'Vissza',click:()=>wc.navigationHistory.goBack()},{label:'Újratöltés',click:()=>wc.reload()},{label:'Link új fülben',visible:!!p.linkURL,click:()=>createTab(p.linkURL)},{type:'separator'},{label:'Vizsgálat',click:()=>wc.inspectElement(p.x,p.y)}]).popup()});
+ activate(t.id);wc.loadURL(normalize(url||store.settings.homepage));return t}
+function normalize(v){v=(v||'').trim();if(!v)return store.settings.homepage;if(/^https?:\/\//i.test(v)||v.startsWith('about:'))return v;if(/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v))return 'https://'+v;return store.settings.search.replace('%s',encodeURIComponent(v))}
+function activate(id){active=id;tabs.forEach(t=>{const on=t.id===id;t.view.setVisible(on);if(on){t.view.setBounds(bounds());t.last=Date.now()}});sendState()}
+function closeTab(id){const i=tabs.findIndex(t=>t.id===id);if(i<0)return;win.contentView.removeChildView(tabs[i].view);tabs[i].view.webContents.close();tabs.splice(i,1);if(!tabs.length)createTab();else if(active===id)activate(tabs[Math.max(0,i-1)].id);sendState()}
+// Tab sleep: inaktív fül tartalma eldobva, URL megmarad – kevesebb RAM
+setInterval(()=>{const mins=store.settings.sleepMinutes;if(!mins)return;tabs.forEach(t=>{if(t.id!==active&&Date.now()-t.last>mins*60000&&t.url&&!t.slept){t.slept=true;t.view.webContents.loadURL('about:blank')}})},30000);
+function getPasswords(){if(!store.passwordsEnc)return[];try{return JSON.parse(safeStorage.decryptString(Buffer.from(store.passwordsEnc,'base64')))}catch{return[]}}
+function setPasswords(list){store.passwordsEnc=safeStorage.isEncryptionAvailable()?safeStorage.encryptString(JSON.stringify(list)).toString('base64'):null;save()}
+async function autofill(t){try{const host=new URL(t.url).hostname;const p=getPasswords().find(x=>{try{return new URL(x.url).hostname===host}catch{return false}});if(!p)return;await t.view.webContents.executeJavaScript(`(()=>{const u=document.querySelector('input[type=email],input[name*=user i],input[autocomplete=username]');const pw=document.querySelector('input[type=password]');if(u&&pw&&!pw.value){u.value=${JSON.stringify(p.username)};pw.value=${JSON.stringify(p.password)};u.dispatchEvent(new Event('input',{bubbles:true}));pw.dispatchEvent(new Event('input',{bubbles:true}))}})()`)}catch{}}
+function braveProfile(){const base=path.join(os.homedir(),'AppData','Local','BraveSoftware','Brave-Browser','User Data');for(const p of['Default','Profile 1','Profile 2']){const f=path.join(base,p,'Bookmarks');if(fs.existsSync(f))return path.join(base,p)}return null}
+async function importBrave(){const prof=braveProfile();let bm=0;if(prof){try{const list=parseBookmarksJson(fs.readFileSync(path.join(prof,'Bookmarks'),'utf8'));const seen=new Set(store.bookmarks.map(b=>b.url));list.forEach(b=>{if(!seen.has(b.url)){store.bookmarks.push(b);bm++}})}catch(e){}}
+ const r=await dialog.showMessageBox(win,{type:'info',title:'Brave import',message:`Könyvjelző importálva: ${bm}\n\nJelszavakhoz Brave-ben: Beállítások → Jelszavak → Exportálás (CSV), majd itt válaszd ki a fájlt. A jelszavak csak helyben, Windows DPAPI-val titkosítva tárolódnak, sehova nem küldjük.`,buttons:['CSV kiválasztása','Kihagyom']});
+ if(r.response===0){const f=await dialog.showOpenDialog(win,{filters:[{name:'CSV/HTML/JSON',extensions:['csv','html','json']}]});if(!f.canceled){const text=fs.readFileSync(f.filePaths[0],'utf8');if(/\.csv$/i.test(f.filePaths[0])){const pw=parsePasswordsCsv(text);setPasswords([...getPasswords(),...pw]);dialog.showMessageBox(win,{message:`${pw.length} jelszó importálva helyben titkosítva. Töröld a CSV fájlt!`})}else{const list=f.filePaths[0].endsWith('.json')?parseBookmarksJson(text):parseBookmarksHtml(text);store.bookmarks.push(...list)}}}
+ save();sendState()}
+app.whenReady().then(()=>{setupSession();win=new BrowserWindow({width:1400,height:900,backgroundColor:'#0d0d10',title:'VeltBrowser',webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,sandbox:true}});win.setMenuBarVisibility(false);win.loadFile(path.join(__dirname,'ui.html'));win.on('resize',()=>{const t=tabs.find(x=>x.id===active);if(t)t.view.setBounds(bounds())});win.webContents.once('did-finish-load',()=>{createTab();sendState()});
+ ipcMain.handle('nav',(e,a,v)=>{const t=tabs.find(x=>x.id===active);if(!t)return;const wc=t.view.webContents;if(a==='go'){t.slept=false;wc.loadURL(normalize(v))}if(a==='back')wc.navigationHistory.goBack();if(a==='fwd')wc.navigationHistory.goForward();if(a==='reload')wc.reload();if(a==='home')wc.loadURL(store.settings.homepage);if(a==='new')createTab(v);if(a==='activate'){const x=tabs.find(y=>y.id===v);if(x?.slept){x.slept=false;x.view.webContents.loadURL(x.url)}activate(v)}if(a==='close')closeTab(v);if(a==='bookmark'){store.bookmarks.push({title:t.title,url:t.url});save();sendState()}if(a==='import')importBrave();if(a==='adblock'){store.settings.adblock=!store.settings.adblock;save();sendState()}if(a==='zoomIn')wc.setZoomLevel(wc.getZoomLevel()+0.5);if(a==='zoomOut')wc.setZoomLevel(wc.getZoomLevel()-0.5)});});
+app.on('window-all-closed',()=>app.quit());

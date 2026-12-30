@@ -1,0 +1,6 @@
+// Brave import parsers – pure functions, testable. No network, local only.
+function parseBookmarksJson(text){const d=JSON.parse(text);const out=[];const walk=n=>{if(!n)return;if(n.type==='url'&&n.url)out.push({title:n.name||n.url,url:n.url});(n.children||[]).forEach(walk)};Object.values(d.roots||{}).forEach(walk);return out}
+function parseBookmarksHtml(text){const out=[];const re=/<A[^>]+HREF="([^"]+)"[^>]*>([^<]*)<\/A>/gi;let m;while((m=re.exec(text)))out.push({url:m[1],title:m[2]||m[1]});return out}
+function parseCsv(text){const rows=[];let row=[],cur='',q=false;for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}else if(c==='"')q=true;else if(c===','){row.push(cur);cur=''}else if(c==='\n'){row.push(cur);rows.push(row);row=[];cur=''}else if(c!=='\r')cur+=c}if(cur||row.length){row.push(cur);rows.push(row)}return rows}
+function parsePasswordsCsv(text){const rows=parseCsv(text);if(!rows.length)return[];const h=rows[0].map(s=>s.trim().toLowerCase());const ix=n=>h.indexOf(n);const iu=ix('url'),inm=ix('name'),iun=ix('username'),ip=ix('password');return rows.slice(1).filter(r=>r.length>Math.max(iu,iun,ip)&&(r[iu]||r[inm])).map(r=>({url:r[iu]||'',name:r[inm]||'',username:r[iun]||'',password:r[ip]||''}))}
+module.exports={parseBookmarksJson,parseBookmarksHtml,parsePasswordsCsv,parseCsv};
