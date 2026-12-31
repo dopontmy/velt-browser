@@ -1,0 +1,24 @@
+<!doctype html><html lang="hu"><meta charset="utf-8"><style>
+:root{--bg:#0d1017;--bg2:#171b24;--bg3:#10131b;--hover:#222836;--text:#f4f6f8;--muted:#9aa3b2;--accent:#35b558;--border:#262c38}
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:var(--menu,var(--bg2));color:var(--text);padding:14px;user-select:none}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.item{padding:10px 0;border-top:1px solid var(--border)}
+.item b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}.item span{color:var(--muted);font-size:12px}
+.bar{height:6px;background:var(--bg3);border-radius:99px;overflow:hidden;margin:7px 0}.bar i{display:block;height:100%;background:var(--accent);transition:width .2s}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}button{background:transparent;color:var(--text);border:1px solid var(--border);border-radius:99px;padding:4px 11px;cursor:pointer;font-size:12px}button:hover{border-color:var(--accent);color:var(--accent)}
+.empty{color:var(--muted);padding:16px 0}
+</style><div class="head"><b>Letöltések</b><span><button onclick="api.nav('downloadsPage')">Összes</button> <button onclick="act('clear','')">Kész lista törlése</button></span></div><div id="list"><div class="empty">Betöltés…</div></div>
+<script>
+const esc=s=>String(s||'').replace(/</g,'&lt;');
+function act(a,id){api.nav('downloadAction',{act:a,id})}
+api.onState(s=>{
+ if(s.theme){const r=document.documentElement.style;for(const[k,v]of Object.entries(s.theme))if(!['name','id','custom','css','preset','shape','density','iconId','iconData'].includes(k))r.setProperty('--'+k,v)}
+ const list=(s.downloads||[]).slice(0,10);
+ document.getElementById('list').innerHTML=list.length?list.map(x=>{
+  const pct=x.total?Math.min(100,Math.round((x.received||0)/x.total*100)):null;
+  const btns=x.state==='progressing'
+   ?`<button onclick="act('${x.paused?'resume':'pause'}','${x.id}')">${x.paused?'Folytatás':'Szünet'}</button><button onclick="act('cancel','${x.id}')">Mégse</button>`
+   :x.state==='completed'?`<button onclick="act('open','${x.id}')">Megnyitás</button><button onclick="act('show','${x.id}')">Mappa</button>`:'';
+  return `<div class="item"><b>${esc(x.title)}</b><span>${esc(x.meta||'')}${pct!==null&&x.state==='progressing'?' · '+pct+'%':''}</span>${x.state==='progressing'?`<div class="bar"><i style="width:${pct||0}%"></i></div>`:''}<div class="btns">${btns}</div></div>`;
+ }).join(''):'<div class="empty">Még nincs letöltés.</div>';
+});
+</script></html>

@@ -1,0 +1,32 @@
+const assert=require('assert');const {THEMES,themeById,faviconFor}=require('../src/themes');
+assert(Object.keys(THEMES).length>=6);
+for(const t of Object.values(THEMES)){assert(t.name&&t.bg&&t.accent&&t.text)}
+assert.strictEqual(themeById('ismeretlen').name,'Velt (velt.hu)');assert.strictEqual(themeById('velt').accent,'#35b558');
+assert.strictEqual(faviconFor('https://www.youtube.com/watch?v=1'),'https://www.youtube.com/favicon.ico');
+assert.strictEqual(faviconFor('velt://home'),'');
+console.log('themes ok');
+const pages=require('../src/pages');
+const store={settings:{theme:'velt',showOwnThemes:true},customThemes:[]};
+const {saveCustomTheme,allThemes,resolveTheme,deleteCustomTheme}=require('../src/themes');
+const mine=saveCustomTheme(store,{name:'Domy Sün',bg:'#101820',accent:'#00ff88',text:'#ffffff'});
+assert(mine&&mine.custom);assert.equal(resolveTheme(store,mine.id).name,'Domy Sün');
+store.settings.theme=mine.id;
+const html=pages.themesPage({theme:mine,themes:allThemes(store),customThemes:store.customThemes,settings:store.settings,edit:mine});
+assert(html.includes('Saját témák')&&html.includes('Domy Sün')&&html.includes('type="color"'));
+const set=pages.settingsPage({settings:{theme:mine.id,showOwnThemes:true,adblock:true,searchEngine:'google',restoreMode:'ask',sleepMinutes:5},theme:mine,themes:allThemes(store),customThemes:store.customThemes,pwCount:0,bookmarkCount:1});
+assert(set.includes('Saját témák')&&set.includes('+ Új téma'));
+assert(deleteCustomTheme(store,mine.id));assert.equal(store.settings.theme,'velt');
+// Saját CSS téma: változók kinyerése, veszélyes részek kiszűrése, előnézet/szerkesztő
+const {sanitizeCss,parseCssVars,CSS_TEMPLATE}=require('../src/themes');
+const cssTheme=saveCustomTheme(store,{name:'CSS Sün',css:':root{--bg:#102030;--accent:#ff8800;--text:#ffffff} .tab.on{border-radius:4px} @import url(https://evil.example/x.css); body{background:url(https://evil.example/x.png)}'});
+assert(cssTheme.css.includes('.tab.on'));assert(!cssTheme.css.includes('@import'));assert(!cssTheme.css.includes('evil.example'));
+assert.equal(cssTheme.bg,'#102030');assert.equal(cssTheme.accent,'#ff8800');
+assert.equal(parseCssVars(':root{--primary:#123456}').accent,'#123456');
+assert(!sanitizeCss('</style><script>alert(1)</script>').includes('</style>'));
+assert(CSS_TEMPLATE.includes('--accent'));
+const cssHtml=pages.themesPage({theme:cssTheme,themes:allThemes(store),customThemes:store.customThemes,settings:store.settings,edit:cssTheme,mode:'css'});
+assert(cssHtml.includes('Saját CSS téma')&&cssHtml.includes('cssPreview')&&cssHtml.includes('.css fájl betöltése')&&cssHtml.includes('CSS téma mentése'));
+assert(cssHtml.includes('id="velt-custom-css"'));
+const homeHtml=require('../src/search-ui').page({theme:cssTheme,bookmarks:[],homeTiles:[]});
+assert(homeHtml.includes('velt-custom-css')&&homeHtml.includes('.tab.on'));
+console.log('css themes ok');

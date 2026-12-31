@@ -1,0 +1,17 @@
+const assert=require('assert');
+const {normalizeInput,rewriteDuck,migrateStore,isDuckUrl}=require('../src/navigation');
+assert.equal(normalizeInput('sün stream',{}),'https://www.google.com/search?q=s%C3%BCn%20stream');
+assert.equal(normalizeInput('sün stream',{searchEngine:'velt'}),'velt://search?q=s%C3%BCn%20stream');
+assert.equal(normalizeInput('sün stream',{searchEngine:'google'}),'https://www.google.com/search?q=s%C3%BCn%20stream');
+assert.equal(normalizeInput('duckduckgo.com',{}),'velt://home');
+assert.equal(normalizeInput('https://duckduckgo.com/?q=sün',{}),'https://www.google.com/search?q=s%C3%BCn');
+assert.equal(normalizeInput('html.duckduckgo.com/html/?q=alma',{}),'https://www.google.com/search?q=alma');
+assert.equal(normalizeInput('google.com',{}),'https://google.com');
+assert.ok(isDuckUrl('https://duck.com/'));assert.equal(rewriteDuck('https://example.hu'),'https://example.hu');
+const old={bookmarks:[{title:'DuckDuckGo',url:'https://duckduckgo.com/?q=x'},{title:'Velt',url:'https://velt.hu'}],history:[{url:'https://duckduckgo.com/?q=y'}],indexDocs:[{url:'https://duckduckgo.com/'}],settings:{homepage:'https://duckduckgo.com',search:'https://duckduckgo.com/?q=%s'}};
+migrateStore(old);
+assert.equal(old.settings.homepage,'velt://home');assert.equal(old.settings.searchEngine,'google');assert.equal(old.settings.search,'https://www.google.com/search?q=%s');
+assert.equal(old.bookmarks[0].url,'https://www.google.com/search?q=x');assert.equal(old.history.length,0);assert.equal(old.indexDocs.length,0);
+assert.ok(!JSON.stringify(old).toLowerCase().includes('duckduckgo'));
+console.log('navigation tests OK');
+assert.equal(normalizeInput('file:///C:/Users/kelne/Downloads/x.html',{}),'file:///C:/Users/kelne/Downloads/x.html');

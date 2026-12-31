@@ -1,0 +1,6 @@
+Velt Browser
+Copyright (c) DomyDev
+
+MIT License - szabadon használható, módosítható és terjeszthető,
+a szerzői jogi megjelölés megtartásával. A szoftver "ahogy van"
+alapon érhető el, garancia nélkül.

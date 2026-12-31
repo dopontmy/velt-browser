@@ -1,17 +1,190 @@
-<!doctype html><html lang="hu"><meta charset="utf-8"><style>
-*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,system-ui;background:#0d0d10;color:#eee;height:86px;overflow:hidden}
-#tabs{display:flex;gap:4px;padding:6px 8px 0;align-items:center}.tab{background:#1c1c22;border:1px solid #2c2c35;border-bottom:0;border-radius:10px 10px 0 0;padding:7px 10px;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;font-size:13px}.tab.on{background:#26262f;color:#baa868}.tab b{margin-left:8px;color:#999}
-#bar{display:flex;gap:6px;padding:7px 8px;background:#17171c;border-top:1px solid #2c2c35}button{background:#26262f;color:#eee;border:1px solid #383844;border-radius:8px;padding:7px 11px;cursor:pointer}button:hover{border-color:#baa868;color:#baa868}
-#url{flex:1;background:#0d0d10;color:#fff;border:1px solid #383844;border-radius:18px;padding:8px 14px;outline:none}#url:focus{border-color:#baa868}.gold{color:#baa868;font-weight:700}
-</style><div id="tabs"></div><div id="bar">
-<button onclick="api.nav('back')">←</button><button onclick="api.nav('fwd')">→</button><button onclick="api.nav('reload')">⟳</button><button onclick="api.nav('home')">⌂</button>
-<input id="url" placeholder="Keresés vagy cím…"><button onclick="api.nav('bookmark')" title="Könyvjelző">★</button>
-<button id="shield" onclick="api.nav('adblock')" title="Reklámblokkoló">🛡</button><button onclick="api.nav('import')">Brave import</button>
-<button onclick="api.nav('zoomOut')">−</button><button onclick="api.nav('zoomIn')">+</button></div>
+<!doctype html><html lang="hu"><meta charset="utf-8"><link rel="icon" href="assets/favicon.ico"><style>
+:root{--bg:#0d1017;--bg2:#171b24;--bg3:#10131b;--hover:#222836;--text:#f4f6f8;--muted:#9aa3b2;--accent:#35b558;--accent2:#aeb8c6;--border:#262c38;--glow:rgba(53,181,88,.4);--topbar:#10131b;--tabActive:#171b24;--tabInactive:#0d1017;--address:#10131b;--menu:#171b24;--homeBg:#0d1017;--homeText:#f4f6f8;--tile:#171b24;--tileText:#9aa3b2;--radius:8px;--tabPad:8px}*{box-sizing:border-box}body{margin:0;height:100vh;font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);overflow:hidden;user-select:none}
+/* Brave-szerű lapcsík, valódi Velt (velt.hu/logó) színek: fekete-kék, fehér-szürke, zöld jel */
+#tabs{display:flex;gap:2px;padding:6px 150px 0 8px;-webkit-app-region:drag;align-items:flex-end;background:linear-gradient(180deg,var(--topbar),var(--bg));height:40px}
+.tab{-webkit-app-region:no-drag;display:flex;align-items:center;gap:8px;background:var(--tabInactive);border:0;border-radius:var(--radius) var(--radius) 0 0;padding:var(--tabPad) 10px 9px;width:210px;min-width:56px;white-space:nowrap;overflow:hidden;cursor:pointer;font-size:12.5px;color:var(--muted);position:relative}
+.tab:hover{background:var(--hover);color:var(--text)}
+.tab.on{background:var(--tabActive);color:var(--text);box-shadow:inset 0 2px 0 var(--accent),0 0 14px var(--glow)}
+.tab .fav{flex:0 0 auto;width:14px;height:14px;border-radius:3px;background:linear-gradient(145deg,var(--accent),var(--accent2));display:grid;place-items:center;font-size:9px;font-weight:900;color:#07130b}
+.tab .fav img{width:16px;height:16px;border-radius:3px;display:block}.tab .fav{background:transparent}.tab .fav .letter{width:14px;height:14px;border-radius:3px;background:linear-gradient(145deg,var(--accent),var(--accent2));display:grid;place-items:center}.tab.loading .fav{opacity:.55}.tab.slept{opacity:.62}.tab.slept .ttl:after{content:' 💤'}.tab .ttl{flex:1;overflow:hidden;text-overflow:ellipsis}
+.tab b{flex:0 0 auto;width:18px;height:18px;display:grid;place-items:center;border-radius:50%;color:#7c8595;font-weight:400}
+.tab b:hover{background:#2a3140;color:#fff}
+#newtab{-webkit-app-region:no-drag;flex:0 0 auto;width:28px;height:28px;margin-bottom:4px;border-radius:50%;background:transparent;border:0;color:#c6cdd8;font-size:18px;cursor:pointer}
+#newtab:hover{background:var(--bg2);color:var(--accent)}
+#bar{display:flex;gap:4px;padding:0 8px;background:var(--tabActive);align-items:center;height:42px}#bar>*{align-self:center;margin-top:0;margin-bottom:0}
+button.ic{flex:0 0 auto;width:32px;height:32px;min-height:32px;display:grid;place-items:center;align-content:center;padding:0;margin:0;background:transparent;color:var(--text);border:0;border-radius:50%;cursor:pointer;font-size:16px;line-height:1;text-align:center;vertical-align:middle}
+button.ic:hover{background:var(--hover);color:var(--accent)}
+#omni{flex:1;display:flex;align-items:center;gap:2px;background:var(--address);border:1px solid var(--border);border-radius:999px;padding:0 6px 0 4px;height:34px;transition:border-color .15s,box-shadow .15s}
+#omni:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--glow),0 0 18px var(--glow)}
+#engine{flex:0 0 auto;min-width:28px;height:26px;border-radius:999px;border:1px solid var(--border);background:var(--bg3);color:var(--accent);font-weight:800;cursor:pointer;font-size:12px}
+#engine:hover{border-color:var(--accent)}
+#url{flex:1;background:transparent;color:var(--text);border:0;outline:0;padding:6px 8px;font-size:13.5px;min-width:0}
+#url::placeholder{color:#6e7787}
+#star{flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:15px}
+#star:hover{color:var(--accent);background:var(--bg2)}
+#shield{color:var(--accent)}#darkBtn{opacity:.55}#darkBtn.on{opacity:1;color:var(--accent);background:var(--hover);box-shadow:inset 0 0 0 1px var(--accent)}
+#wincontrols{-webkit-app-region:no-drag;position:fixed;top:0;right:0;height:40px;display:flex;z-index:10}
+#wincontrols button{width:46px;height:40px;border:0;background:transparent;color:var(--text);font-size:15px;cursor:pointer}
+#wincontrols button:hover{background:var(--hover);color:var(--accent)}
+#wincontrols #wclose:hover{background:var(--accent2);color:#fff}
+/* Optimalizált animációk: csak transform/opacity, GPU-barát */
+.tab{transition:background .16s,color .16s,width .18s ease,opacity .18s ease,padding .18s ease}
+button.ic,#engine,#star,#newtab{transition:background .15s,color .15s,transform .12s}button.ic:active,#engine:active,#star:active,#newtab:active{transform:scale(.9)}
+#omni{transition:border-color .15s,box-shadow .15s,transform .15s}#omni:focus-within{transform:translateY(-1px)}
+.tab.dragging{opacity:.65;transform:translateY(6px) scale(.98);box-shadow:0 10px 24px rgba(0,0,0,.5)}
+.tab.tab-enter{animation:tabIn .2s ease-out}@keyframes tabIn{from{opacity:.4;transform:translateY(4px) scale(.96)}to{opacity:1;transform:none}}.tab.tab-closing{width:0!important;min-width:0!important;padding-left:0;padding-right:0;opacity:0;overflow:hidden;pointer-events:none}
+#wincontrols button{transition:background .14s,color .14s}
+#dlWrap{position:relative;flex:0 0 auto;display:flex;align-items:center;height:32px}#shield,#darkBtn{font-size:15px}.zoomBtn{font-size:19px;font-weight:600}#dlBtn{position:relative}#dlBadge{position:absolute;top:0;right:0;min-width:16px;height:16px;border-radius:99px;background:var(--accent);color:#07130b;font-size:10px;font-weight:900;display:none;place-items:center;padding:0 4px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#suggest{position:fixed;left:142px;right:238px;top:76px;z-index:30;background:var(--bg2);border:1px solid var(--border);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);padding:6px;display:none;overflow:hidden}
+.sg{display:flex;gap:10px;align-items:center;padding:9px 11px;border-radius:9px;cursor:pointer;min-width:0}.sg.on,.sg:hover{background:var(--hover)}
+.sg .ic2{flex:0 0 22px;text-align:center;color:var(--accent)}.sg .tx{flex:1;min-width:0}.sg .tt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}.sg .uu{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;color:var(--muted);margin-top:1px}.sg .kd{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+</style>
+<div id="tabs"></div><div id="wincontrols"><button onclick="api.nav('winMin')" title="Kicsinyítés">−</button><button id="wmax" onclick="api.nav('winMax')" title="Nagyítás">□</button><button id="wclose" onclick="api.nav('winClose')" title="Bezárás">×</button></div>
+<div id="bar">
+<button class="ic" onclick="api.nav('back')" title="Vissza">←</button>
+<button class="ic" onclick="api.nav('fwd')" title="Előre">→</button>
+<button class="ic" onclick="api.nav('reload')" title="Újratöltés">⟳</button>
+<button class="ic" onclick="api.nav('home')" title="Kezdőlap">⌂</button>
+<div id="omni"><button id="engine" onclick="api.nav('engine')" title="Kereső: Google">G</button><input id="url" placeholder="Keresés Google-ben vagy cím beírása"><button id="star" onclick="api.nav('bookmark')" title="Könyvjelző">☆</button></div>
+<button class="ic" onclick="api.nav('restorePicker')" title="Lapok visszaállítása">↺</button>
+<button class="ic" id="shield" onclick="api.nav('adblock')" title="Reklámblokkoló">🛡</button>
+<button class="ic" id="darkBtn" onclick="api.nav('forceDark')" title="Sötét téma ezen az oldalon (Ctrl+Alt+D)">🌙</button>
+<span id="dlWrap"><button class="ic" id="dlBtn" title="Letöltések">↓<span id="dlBadge"></span></button></span>
+<button class="ic zoomBtn" onclick="api.nav('zoomOut')" title="Kicsinyítés">−</button>
+<button class="ic zoomBtn" onclick="api.nav('zoomIn')" title="Nagyítás">+</button>
+<span id="betaBadge" title="Velt Browser Beta 1.1.0 Beta – tesztverzió" style="flex:0 0 auto;padding:5px 10px;border:1px solid #f59e0b;border-radius:999px;color:#fbbf24;background:rgba(245,158,11,.12);font-size:11px;font-weight:900;letter-spacing:.08em">BÉTA</span><span id="privBadge" title="Inkognitó mód: előzmény és cookie nem mentődik" style="display:none;flex:0 0 auto;padding:5px 10px;border:1px solid #7b2ff7;border-radius:999px;color:#c9a7ff;font-size:11px;font-weight:800;letter-spacing:.08em">INKOGNITÓ</span><button class="ic" id="hamburger" onclick="api.nav('mainMenu')" title="Menü: témák, Brave import, beállítások, támogatás" style="font-size:19px">☰</button>
+</div>
+<div id="suggest"></div><div id="newsbar" style="display:none;position:fixed;left:0;right:0;bottom:0;height:38px;z-index:40;background:var(--bg2);border-top:1px solid var(--accent);align-items:center;gap:10px;padding:0 12px;font-size:13px"><span style="color:var(--accent);font-weight:900">HÍR</span><b id="newsTitle"></b><span id="newsText" style="color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1"></span><button id="newsLink" class="ic" style="width:auto;border-radius:999px;padding:0 12px;font-size:12.5px">Megnyitás</button><button id="newsClose" class="ic" title="Hír bezárása">×</button></div>
 <script>let S;const url=document.getElementById('url');
-url.onkeydown=e=>{if(e.key==='Enter')api.nav('go',url.value)};
-addEventListener('keydown',e=>{if(e.ctrlKey&&e.key==='t')api.nav('new');if(e.ctrlKey&&e.key==='l'){url.focus();url.select()}});
-api.onState(s=>{S=s;document.getElementById('tabs').innerHTML=s.tabs.map(t=>`<div class="tab ${t.id===s.active?'on':''}" onclick="api.nav('activate',${t.id})">${t.loading?'⟳ ':''}${t.title.replace(/</g,'&lt;')}<b onclick="event.stopPropagation();api.nav('close',${t.id})">×</b></div>`).join('')+`<button onclick="api.nav('new')">+</button><span class="gold" style="margin-left:auto">VeltBrowser</span>`;
-const a=s.tabs.find(t=>t.id===s.active);if(a&&document.activeElement!==url)url.value=a.url;
-document.getElementById('shield').style.opacity=s.settings.adblock?1:.35;document.getElementById('shield').title='Reklámblokkoló: '+(s.settings.adblock?'BE':'KI')+' · jelszavak: '+s.pwCount+' · könyvjelzők: '+s.bookmarks.length});
+const esc=s=>String(s||'').replace(/</g,'&lt;');
+let findMode=false;
+let sgItems=[],sgIndex=0,sgSeq=0,sgTimer=null;
+const sgBox=document.getElementById('suggest');
+const sgEsc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+function hideSuggest(){sgItems=[];sgBox.style.display='none';sgBox.innerHTML='';api.nav('dropdown',0)}
+function renderSuggest(){
+ if(!sgItems.length){hideSuggest();return}
+ const icons={search:'⌕',bookmark:'☆',history:'↺'},labels={search:'Keresés',bookmark:'Könyvjelző',history:'Előzmény'};
+ sgBox.innerHTML=sgItems.map((x,i)=>`<div class="sg${i===sgIndex?' on':''}" data-i="${i}"><span class="ic2">${icons[x.kind]||'⌕'}</span><span class="tx"><span class="tt">${sgEsc(x.title)}</span>${x.url?`<span class="uu" style="display:block">${sgEsc(x.url)}</span>`:''}</span><span class="kd">${labels[x.kind]||''}</span></div>`).join('');
+ sgBox.style.display='block';
+ const omni=document.getElementById('omni').getBoundingClientRect();sgBox.style.left=omni.left+'px';sgBox.style.right=(innerWidth-omni.right)+'px';
+ api.nav('dropdown',sgBox.offsetHeight+4);
+ sgBox.querySelectorAll('.sg').forEach(el=>{el.onmouseenter=()=>{sgIndex=+el.dataset.i;renderSuggest()};el.onmousedown=e=>{e.preventDefault();pickSuggest(+el.dataset.i)}});
+}
+function pickSuggest(i){const x=sgItems[i];if(!x)return;const v=x.url||x.query||x.title;hideSuggest();url.value=v;api.nav('go',v);url.blur()}
+async function loadSuggest(){
+ const q=url.value.trim(),seq=++sgSeq;
+ if(findMode||!q||!api.suggest){hideSuggest();return}
+ try{const items=await api.suggest(q);if(seq!==sgSeq||url.value.trim()!==q||document.activeElement!==url)return;sgItems=items||[];sgIndex=0;renderSuggest()}catch{hideSuggest()}
+}
+url.onkeydown=e=>{
+ if(e.key==='Escape'){if(sgItems.length){hideSuggest();return}if(findMode){findMode=false;api.nav('findStop');url.value='';url.blur()}return}
+ if(e.key==='ArrowDown'&&sgItems.length){e.preventDefault();sgIndex=(sgIndex+1)%sgItems.length;renderSuggest();return}
+ if(e.key==='ArrowUp'&&sgItems.length){e.preventDefault();sgIndex=(sgIndex-1+sgItems.length)%sgItems.length;renderSuggest();return}
+ if(e.key==='Enter'){if(findMode)api.nav('findText',url.value);else if(sgItems.length)pickSuggest(sgIndex);else{hideSuggest();api.nav('go',url.value)}}
+};
+url.oninput=()=>{if(findMode){if(url.value)api.nav('findText',url.value);return}clearTimeout(sgTimer);sgTimer=setTimeout(loadSuggest,90)};
+url.onblur=()=>setTimeout(hideSuggest,120);
+url.onfocus=()=>{if(url.value.trim()&&!findMode)loadSuggest()};
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+ if(e.ctrlKey&&k==='t'&&e.shiftKey){e.preventDefault();api.nav('reopenClosed')}
+ else if(e.ctrlKey&&k==='t'){e.preventDefault();api.nav('new')}
+ else if(e.ctrlKey&&k==='n'&&e.shiftKey){e.preventDefault();api.nav('privateWindow')}
+ else if(e.ctrlKey&&k==='n'){e.preventDefault();api.nav('newWindow')}
+ else if(e.ctrlKey&&k==='l'){e.preventDefault();findMode=false;url.focus();url.select()}
+ else if(e.ctrlKey&&k==='f'){e.preventDefault();enterFind()}
+ else if(e.ctrlKey&&e.altKey&&k==='d'){e.preventDefault();api.nav('forceDark')}
+ else if(e.ctrlKey&&k==='w'){e.preventDefault();if(S){const el=tabEls.get(S.active);if(el)closeTabAnimated(S.active,el);else api.nav('close',S.active)}}});
+const enterFind=()=>{findMode=true;url.placeholder='Keresés az oldalon… (Enter: következő, Esc: kilépés)';url.value='';url.focus()};
+if(api.onFind)api.onFind(()=>enterFind());
+const focusOmni=()=>{findMode=false;url.focus();if(url.value)url.select()};
+if(api.onFocus)api.onFocus(()=>{[0,30,120,300].forEach(ms=>setTimeout(focusOmni,ms))});
+
+const tabEls=new Map();let firstRender=true;
+function tabFavHtml(t){const letter=esc((t.title||'?').trim().charAt(0).toUpperCase()||'?');return /^velt:\/\//.test(t.url)?`<img src="${esc((S&&S.theme&&(S.theme.iconData||('assets/icons/'+(S.theme.iconId||'velt')+'.png')))||'assets/logo.png')}">`:(t.favicon?`<img src="${esc(t.favicon)}" onerror="this.outerHTML='<span class=letter>${letter}</span>'">`:`<span class="letter">${letter}</span>`)}
+function renderTabs(s){
+ const box=document.getElementById('tabs');const seen=new Set();
+ s.tabs.forEach((t,idx)=>{
+  seen.add(t.id);let el=tabEls.get(t.id);
+  if(!el){
+   el=document.createElement('div');el.dataset.tab=t.id;
+   el.innerHTML='<span class="fav"></span><span class="ttl"></span><b title="Bezárás">×</b>';
+   el.querySelector('b').onclick=e=>{e.stopPropagation();closeTabAnimated(t.id,el)};
+   if(!firstRender)el.classList.add('tab-enter');
+   tabEls.set(t.id,el);
+  }
+  el.className='tab'+(t.id===s.active?' on':'')+(t.loading?' loading':'')+(t.slept?' slept':'')+(el.classList.contains('tab-enter')?' tab-enter':'')+(el.classList.contains('tab-closing')?' tab-closing':'')+(el.classList.contains('dragging')?' dragging':'');
+  el.title=(t.title||'')+' — húzd ki új ablakba, jobb klikk: lap menü';
+  const fav=el.querySelector('.fav'),favHtml=tabFavHtml(t);
+  if(fav.dataset.html!==favHtml){fav.innerHTML=favHtml;fav.dataset.html=favHtml}
+  const ttl=el.querySelector('.ttl'),ttlText=(t.pinned?'📌 ':'')+(t.title||'Új lap')+(t.muted?' 🔇':'');
+  if(ttl.textContent!==ttlText)ttl.textContent=ttlText;
+  const ref=box.children[idx];
+  if(ref!==el)box.insertBefore(el,ref||null);
+ });
+ for(const [id,el] of [...tabEls])if(!seen.has(id)){el.remove();tabEls.delete(id)}
+ let nt=document.getElementById('newtab');
+ if(!nt){nt=document.createElement('button');nt.id='newtab';nt.textContent='+';nt.title='Új lap (Ctrl+T)';nt.onclick=()=>api.nav('new')}
+ box.appendChild(nt);firstRender=false;
+}
+function closeTabAnimated(id,el){
+ if(el.classList.contains('tab-closing'))return;
+ el.classList.remove('tab-enter');el.classList.add('tab-closing');
+ setTimeout(()=>api.nav('close',id),180);
+}
+let dlSeenActive=false;
+const dlBtn=document.getElementById('dlBtn'),dlBadge=document.getElementById('dlBadge');
+dlBtn.onclick=()=>api.nav('downloadMenu');document.getElementById('newsClose').onclick=()=>api.nav('dismissNews');document.getElementById('newsLink').onclick=()=>api.nav('newsLink');
+function renderDownloads(s){
+ const list=s.downloads||[];const active=list.filter(x=>x.state==='progressing');
+ dlBadge.style.display=active.length?'grid':'none';dlBadge.textContent=active.length;
+ dlBtn.title=active.length?('Letöltés folyamatban: '+active.length+' – kattints a részletekért'):'Letöltések';
+ if(active.length&&!dlSeenActive)api.nav('downloadMenu');
+ dlSeenActive=active.length>0;
+}
+api.onState(s=>{S=s;
+if(s.theme){const r=document.documentElement.style;for(const[k,v]of Object.entries(s.theme))if(!['name','id','custom','css','preset','shape','density','iconId','iconData'].includes(k))r.setProperty('--'+k,v);r.setProperty('--radius',s.theme.shape==='sharp'?'2px':s.theme.shape==='pill'?'999px':'8px');r.setProperty('--tabPad',s.theme.density==='compact'?'5px':s.theme.density==='roomy'?'11px':'8px');let cs=document.getElementById('velt-custom-css');if(!cs){cs=document.createElement('style');cs.id='velt-custom-css';document.head.appendChild(cs)}if(cs.textContent!==(s.theme.css||''))cs.textContent=s.theme.css||''}
+renderTabs(s);renderDownloads(s);const nb=document.getElementById('newsbar');if(s.news&&!s.private){nb.style.display='flex';document.getElementById('newsTitle').textContent=s.news.title||'';document.getElementById('newsText').textContent=s.news.text||'';document.getElementById('newsLink').style.display=s.news.link?'':'none'}else nb.style.display='none';
+const a=s.tabs.find(t=>t.id===s.active);
+document.body.style.boxShadow=s.private?'inset 0 2px 0 #7b2ff7':'';document.getElementById('privBadge').style.display=s.private?'inline-block':'none';document.title=s.private?'Velt Browser Beta – Inkognitó':'Velt Browser Beta';
+if(a&&document.activeElement!==url&&!findMode)url.value=/^velt:\/\//.test(a.url)?'':a.url;
+const g=s.settings.searchEngine!=='velt';
+const eng=document.getElementById('engine');eng.textContent=g?'G':'V';
+eng.title='Kereső: '+(g?'Google':'Velt Search')+' (kattintásra vált)';
+url.placeholder=g?'Keresés Google-ben vagy cím beírása':'Keresés Velt Searchben vagy cím beírása';
+const db=document.getElementById('darkBtn');db.classList.toggle('on',!!s.darkOn);db.title=s.darkOrigin?('Sötét téma ezen az oldalon: '+(s.darkOn?'BE':'KI')+' ('+s.darkOrigin+') · Ctrl+Alt+D'):'Sötét téma ezen az oldalon (csak weboldalon)';document.getElementById('wmax').textContent=s.maximized?'❐':'□';const sh=document.getElementById('shield');sh.style.opacity=s.settings.adblock?1:.35;
+sh.title='Reklámblokkoló: '+(s.settings.adblock?'BE':'KI')+(s.adblockStats?' · Brave listák: '+s.adblockStats.lists+' ('+Math.round(s.adblockStats.lines/1000)+'k szabály)':' · Brave listák töltődnek')+' · jelszavak: '+s.pwCount+' · könyvjelzők: '+s.bookmarks.length});
+
+// Lap kihúzása élőben: lefelé húzva azonnal új ablak jön létre és követi az
+// egeret; forrás/másik ablak fölött elengedve összeolvad, Esc = vissza.
+let dragTab=null,dragRaf=0,dragPoint=null;
+document.addEventListener('contextmenu',e=>{const el=e.target.closest('.tab');if(el){e.preventDefault();api.nav('tabMenu',+el.dataset.tab)}});
+document.addEventListener('pointerdown',e=>{
+ const el=e.target.closest('.tab');if(!el||e.target.closest('b'))return;
+ dragTab={id:+el.dataset.tab,x:e.screenX,y:e.screenY,el,moved:false,pointerId:e.pointerId};api.nav('dragWarm');
+ try{el.setPointerCapture(e.pointerId)}catch{}
+});
+document.addEventListener('pointermove',e=>{
+ if(!dragTab)return;
+ const dy=e.screenY-dragTab.y;
+ if(!dragTab.moved&&Math.abs(dy)>16){
+  dragTab.moved=true;dragTab.el.classList.add('dragging');
+  api.nav('dragStart',{id:dragTab.id,x:e.screenX,y:e.screenY});
+ }
+ if(dragTab.moved){
+  const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];const last=evs[evs.length-1]||e;
+  api.nav('dragMove',{x:last.screenX,y:last.screenY});
+ }
+});
+function endDrag(e,cancel){
+ if(!dragTab)return;const d=dragTab;dragTab=null;dragPoint=null;
+ if(dragRaf){cancelAnimationFrame(dragRaf);dragRaf=0}
+ d.el.classList.remove('dragging');
+ if(d.moved)api.nav(cancel?'dragCancel':'dragEnd',{id:d.id,x:e.screenX,y:e.screenY});
+ else if(!cancel)api.nav('activate',d.id);
+}
+document.addEventListener('pointerup',e=>endDrag(e,false));
+document.addEventListener('pointercancel',e=>endDrag(e,true));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dragTab&&dragTab.moved)endDrag({screenX:dragTab.x,screenY:dragTab.y},true)});
 </script></html>

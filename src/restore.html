@@ -1,0 +1,35 @@
+<!doctype html><html lang="hu"><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:#0d1017;color:#f4f6f8;padding:22px}
+h1{font-size:20px;margin:0 0 4px}.sub{color:#9aa3b2;font-size:13px;margin-bottom:16px}
+.win{color:#35b558;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:14px 0 6px}
+label.tab{display:flex;gap:10px;align-items:center;background:#171b24;border:1px solid #262c38;border-radius:10px;padding:10px 12px;margin:6px 0;cursor:pointer}
+label.tab:hover{border-color:#35b558}input[type=checkbox]{width:17px;height:17px;accent-color:#35b558;flex:0 0 auto}
+img{width:16px;height:16px;border-radius:3px}.ttl{flex:1;min-width:0}.ttl b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl span{display:block;color:#9aa3b2;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row{display:flex;gap:8px;align-items:center;margin-top:18px;flex-wrap:wrap}
+button{border:1px solid #262c38;background:#171b24;color:#f4f6f8;border-radius:999px;padding:9px 16px;cursor:pointer;font-size:13px}
+button:hover{border-color:#35b558}button.primary{background:#35b558;color:#07130b;font-weight:800;border-color:#35b558}
+select{background:#171b24;color:#f4f6f8;border:1px solid #262c38;border-radius:999px;padding:8px 10px}
+.sp{flex:1}.cnt{color:#9aa3b2;font-size:13px}
+</style>
+<h1>Lapok visszaállítása</h1><div class="sub" id="sub">Előző munkamenet lapjai — válaszd ki, melyeket nyissam vissza.</div>
+<div id="list"></div>
+<div class="row"><button id="all">Összes kijelölése</button><button id="none">Egyik sem</button><span class="sp"></span><span class="cnt" id="cnt"></span></div>
+<div class="row"><label class="cnt">Indításkor:</label><select id="mode"><option value="ask">Kérdezzen rá</option><option value="always">Mindig állítsa vissza az összeset</option><option value="never">Ne állítson vissza</option></select><span class="sp"></span><button id="skip">Kihagyom</button><button class="primary" id="go">Visszaállítás</button></div>
+<script>
+let S=null;const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+function boxes(){return [...document.querySelectorAll('input[data-k]')]}
+function upd(){const n=boxes().filter(b=>b.checked).length;document.getElementById('cnt').textContent=n+' / '+boxes().length+' lap kijelölve';document.getElementById('go').disabled=!n;document.getElementById('go').style.opacity=n?1:.45}
+api.onRestore(s=>{S=s;document.getElementById('mode').value=s.mode||'ask';
+ if(s.savedAt)document.getElementById('sub').textContent='Előző munkamenet ('+new Date(s.savedAt).toLocaleString('hu-HU')+') — válaszd ki, mely lapokat nyissam vissza.';
+ document.getElementById('list').innerHTML=s.session.windows.map((w,wi)=>
+  (s.session.windows.length>1?`<div class="win">${wi+1}. ablak</div>`:'')+
+  w.tabs.map((t,ti)=>`<label class="tab"><input type="checkbox" data-k="${wi}:${ti}" checked>${t.favicon?`<img src="${esc(t.favicon)}" onerror="this.remove()">`:''}<span class="ttl"><b>${esc(t.title)}</b><span>${esc(t.url)}</span></span></label>`).join('')
+ ).join('');
+ boxes().forEach(b=>b.onchange=upd);upd();
+});
+document.getElementById('all').onclick=()=>{boxes().forEach(b=>b.checked=true);upd()};
+document.getElementById('none').onclick=()=>{boxes().forEach(b=>b.checked=false);upd()};
+document.getElementById('go').onclick=()=>api.nav('restoreGo',{keys:boxes().filter(b=>b.checked).map(b=>b.dataset.k),mode:document.getElementById('mode').value});
+document.getElementById('skip').onclick=()=>api.nav('restoreSkip',{mode:document.getElementById('mode').value});
+</script></html>

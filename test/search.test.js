@@ -1,0 +1,20 @@
+const assert=require('assert');
+const {VeltSearch,seedDocs,htmlToDoc,tokenize}=require('../src/search');
+const {page}=require('../src/search-ui');
+assert.deepEqual(tokenize('Árvíztűrő tükörfúrógép'),['arvizturo','tukorfurogep']);
+const e=new VeltSearch(seedDocs());
+e.add({url:'https://example.hu/sun',title:'Sünis stream',text:'öltönyös sün kék nyakkendővel streamel',source:'bookmark'});
+e.add({url:'https://example.hu/mas',title:'Más oldal',text:'semmi érdekes',source:'visit'});
+let r=e.search('sün stream');assert.equal(r[0].url,'https://example.hu/sun');
+r=e.search('wikipedia');assert.ok(r.length&&/wikipedia/i.test(r[0].url));
+r=e.search('domydev kick');assert.ok(r.some(x=>x.url.includes('kick.com')));
+assert.equal(e.search('xyzqqq').length,0);
+const d=htmlToDoc('https://x.hu','<title>Teszt &amp; cím</title><script>rossz</script><p>alma körte</p>');
+assert.equal(d.title,'Teszt & cím');assert.ok(!d.text.includes('rossz'));
+// optimalizálás: 3000 dokumentum, keresésnek gyorsnak kell lennie
+const big=new VeltSearch();for(let i=0;i<3000;i++)big.add({url:'https://e.hu/'+i,title:'Oldal '+i,text:'tartalom sün stream böngésző kereső '+i+' alma körte szilva'});
+const t0=Date.now();for(let i=0;i<50;i++)big.search('sün böngésző');const ms=Date.now()-t0;
+assert.ok(ms<2000,'keresés túl lassú: '+ms+'ms');
+const html=page({q:'sün',results:e.search('sün'),stats:e.stats()});
+assert.ok(html.includes('VELT')&&html.includes('SEARCH')&&!html.includes('duckduckgo.com/?q'));
+console.log('search tests OK · 50 keresés 3000 doksin:',ms+'ms · index:',JSON.stringify(e.stats()));

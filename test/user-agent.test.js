@@ -1,0 +1,13 @@
+const assert=require('assert');
+const fs=require('fs'),path=require('path');
+const {chromeUserAgent,ACCEPT_LANGUAGES}=require('../src/user-agent');
+const ua=chromeUserAgent('131.0.6778.204');
+assert(ua.includes('Windows NT 10.0; Win64; x64'));
+assert(ua.includes('Chrome/131.0.6778.204 Safari/537.36'));
+assert(!/Electron|VeltBrowser/i.test(ua),'UA ne tartalmazzon Electron/app tokent');
+assert(ACCEPT_LANGUAGES.startsWith('hu-HU'));
+const main=fs.readFileSync(path.join(__dirname,'..','src','main.js'),'utf8');
+assert(!main.includes("appendSwitch('enable-features','WebContentsForceDark')"),'ForceDark törli YouTube logo/sidebar ikonokat sotet oldalon');
+assert(main.includes('app.userAgentFallback'));
+assert(main.includes('setUserAgent'));
+console.log('user-agent.test OK');

@@ -1,0 +1,20 @@
+const assert=require('assert');const vm=require('vm');
+const {pruneAds,isYouTubeUrl,YOUTUBE_SCRIPT,YOUTUBE_CSS}=require('../src/youtube-ads');
+const {shouldBlock}=require('../src/adblock');
+const data={adPlacements:[1],playerAds:[2],videoDetails:{title:'x',adSlots:[3]},streamingData:{formats:[{url:'https://googlevideo.com/v'}]}};
+pruneAds(data);
+assert.deepStrictEqual(data,{videoDetails:{title:'x'},streamingData:{formats:[{url:'https://googlevideo.com/v'}]}});
+assert.ok(isYouTubeUrl('https://www.youtube.com/watch?v=x'));assert.ok(!isYouTubeUrl('https://example.com'));
+// Scriptlet futtatása hamis lapkörnyezetben: JSON.parse kivágja a reklámmezőket
+const sandbox={console,setInterval:()=>0,document:{addEventListener:()=>{},querySelectorAll:()=>[],querySelector:()=>null},Response};
+sandbox.window=sandbox;sandbox.globalThis=sandbox;vm.createContext(sandbox);vm.runInContext(YOUTUBE_SCRIPT,sandbox);
+const parsed=vm.runInContext('JSON.parse(\'{"adPlacements":[1],"playerAds":[2],"a":1}\')',sandbox);
+assert.deepStrictEqual({...parsed},{a:1});
+sandbox.window.ytInitialPlayerResponse={adPlacements:[1],b:2};
+assert.deepStrictEqual({...sandbox.window.ytInitialPlayerResponse},{b:2});
+assert.ok(YOUTUBE_CSS.includes('ytd-ad-slot-renderer'));
+assert.ok(shouldBlock('https://www.youtube.com/api/stats/ads?x=1','xhr'));
+assert.ok(!shouldBlock('https://www.youtube.com/youtubei/v1/player','xhr'));
+assert.ok(!shouldBlock('https://rr1.googlevideo.com/videoplayback?id=x','media'));
+assert.ok(YOUTUBE_SCRIPT.includes('Response.prototype.json')&&!YOUTUBE_SCRIPT.includes('res.clone()'),'fetch clone lassítás tilos');
+console.log('youtube-ads ok');
