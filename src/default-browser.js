@@ -17,7 +17,18 @@ function registryEntries(exePath,iconPath){
   ['HKCU\\Software\\RegisteredApplications','Velt Browser Beta','Software\\Clients\\StartMenuInternet\\VeltBrowserBeta\\Capabilities'],
   ['HKCU\\Software\\Classes\\VeltBrowserBetaHTML','', 'Velt Browser Beta HTML dokumentum'],
   ['HKCU\\Software\\Classes\\VeltBrowserBetaHTML\\DefaultIcon','',icon+',0'],
+  ['HKCU\\Software\\Classes\\VeltBrowserBetaHTML\\shell\\open','FriendlyAppName','Velt Browser Beta'],
   ['HKCU\\Software\\Classes\\VeltBrowserBetaHTML\\shell\\open\\command','',cmd],
+  ['HKCU\\Software\\Classes\\Applications\\Velt Browser Beta.exe','FriendlyAppName','Velt Browser Beta'],
+  ['HKCU\\Software\\Classes\\Applications\\Velt Browser Beta.exe\\DefaultIcon','',icon+',0'],
+  ['HKCU\\Software\\Classes\\Applications\\Velt Browser Beta.exe\\shell\\open','FriendlyAppName','Velt Browser Beta'],
+  ['HKCU\\Software\\Classes\\Applications\\Velt Browser Beta.exe\\shell\\open\\command','',cmd],
+  ['HKCU\\Software\\Classes\\Applications\\Velt Browser Beta.exe\\SupportedTypes','.html',''],
+  ['HKCU\\Software\\Classes\\Applications\\Velt Browser Beta.exe\\SupportedTypes','.htm',''],
+  ['HKCU\\Software\\Classes\\.html\\OpenWithProgids','VeltBrowserBetaHTML',''],
+  ['HKCU\\Software\\Classes\\.htm\\OpenWithProgids','VeltBrowserBetaHTML',''],
+  ['HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache',exe+'.FriendlyAppName','Velt Browser Beta'],
+  ['HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache',exe+'.ApplicationCompany','DomyDev'],
  ];
 }
 function settingsUrl(){return 'ms-settings:defaultapps?registeredAppUser=Velt%20Browser%20Beta'}

@@ -53,7 +53,7 @@ button.ic,#engine,#star,#newtab{transition:background .15s,color .15s,transform 
 <span id="dlWrap"><button class="ic" id="dlBtn" title="Letöltések">↓<span id="dlBadge"></span></button></span>
 <button class="ic zoomBtn" onclick="api.nav('zoomOut')" title="Kicsinyítés">−</button>
 <button class="ic zoomBtn" onclick="api.nav('zoomIn')" title="Nagyítás">+</button>
-<span id="betaBadge" title="Velt Browser Beta 1.1.0 Beta – tesztverzió" style="flex:0 0 auto;padding:5px 10px;border:1px solid #f59e0b;border-radius:999px;color:#fbbf24;background:rgba(245,158,11,.12);font-size:11px;font-weight:900;letter-spacing:.08em">BÉTA</span><span id="privBadge" title="Inkognitó mód: előzmény és cookie nem mentődik" style="display:none;flex:0 0 auto;padding:5px 10px;border:1px solid #7b2ff7;border-radius:999px;color:#c9a7ff;font-size:11px;font-weight:800;letter-spacing:.08em">INKOGNITÓ</span><button class="ic" id="hamburger" onclick="api.nav('mainMenu')" title="Menü: témák, Brave import, beállítások, támogatás" style="font-size:19px">☰</button>
+<span id="betaBadge" title="Velt Browser Beta 1.1.10 Beta – tesztverzió" style="flex:0 0 auto;padding:5px 10px;border:1px solid #f59e0b;border-radius:999px;color:#fbbf24;background:rgba(245,158,11,.12);font-size:11px;font-weight:900;letter-spacing:.08em">BÉTA</span><span id="privBadge" title="Inkognitó mód: előzmény és cookie nem mentődik" style="display:none;flex:0 0 auto;padding:5px 10px;border:1px solid #7b2ff7;border-radius:999px;color:#c9a7ff;font-size:11px;font-weight:800;letter-spacing:.08em">INKOGNITÓ</span><button class="ic" id="hamburger" onclick="api.nav('mainMenu')" title="Menü: témák, Brave import, beállítások, támogatás" style="font-size:19px">☰</button>
 </div>
 <div id="suggest"></div><div id="newsbar" style="display:none;position:fixed;left:0;right:0;bottom:0;height:38px;z-index:40;background:var(--bg2);border-top:1px solid var(--accent);align-items:center;gap:10px;padding:0 12px;font-size:13px"><span style="color:var(--accent);font-weight:900">HÍR</span><b id="newsTitle"></b><span id="newsText" style="color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1"></span><button id="newsLink" class="ic" style="width:auto;border-radius:999px;padding:0 12px;font-size:12.5px">Megnyitás</button><button id="newsClose" class="ic" title="Hír bezárása">×</button></div>
 <script>let S;const url=document.getElementById('url');
@@ -88,6 +88,8 @@ url.oninput=()=>{if(findMode){if(url.value)api.nav('findText',url.value);return}
 url.onblur=()=>setTimeout(hideSuggest,120);
 url.onfocus=()=>{if(url.value.trim()&&!findMode)loadSuggest()};
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+ if(k==='f11'){e.preventDefault();api.nav('fullscreenToggle');return}
+ if(k==='escape'&&!sgItems.length&&!findMode){api.nav('exitFullscreen');return}
  if(e.ctrlKey&&k==='t'&&e.shiftKey){e.preventDefault();api.nav('reopenClosed')}
  else if(e.ctrlKey&&k==='t'){e.preventDefault();api.nav('new')}
  else if(e.ctrlKey&&k==='n'&&e.shiftKey){e.preventDefault();api.nav('privateWindow')}

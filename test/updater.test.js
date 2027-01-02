@@ -5,7 +5,7 @@ assert.equal(u.compareVersions('v1.0.0','1.0.0'),0);
 assert.equal(u.compareVersions('0.6.9','1.0.0'),-1);
 const rel={tag_name:'v1.2.0',name:'Velt 1.2',body:'uj',html_url:'https://github.com/dopontmy/velt-browser/releases/tag/v1.2.0',
  assets:[{name:'latest.yml',browser_download_url:'https://x/latest.yml',size:10},
- {name:'VeltBrowser-1.2.0-portable.exe',browser_download_url:'https://x/p.exe',size:20},
+ {name:'VeltBrowser-1.2.0.exe',browser_download_url:'https://x/p.exe',size:20},
  {name:'VeltBrowser-Beta-Setup-1.2.0.exe',browser_download_url:'https://x/setup.exe',size:30}]};
 const info=u.parseRelease({...rel,prerelease:true,tag_name:'v1.2.0-beta.1'},'1.1.0-beta.1','beta');
 assert.equal(info.version,'1.2.0-beta.1');assert.equal(info.displayVersion,'1.2.0 Beta');assert.equal(info.asset.name,'VeltBrowser-Beta-Setup-1.2.0.exe');assert.equal(info.asset.size,30);
@@ -35,8 +35,8 @@ const fs=require('fs');
 const main=fs.readFileSync(__dirname+'/../src/main.js','utf8');
 for(const x of ['checkForUpdates','updater.API','Telepítés most','autoUpdate'])assert(main.includes(x),'main updater '+x);
 const pkg=JSON.parse(fs.readFileSync(__dirname+'/../package.json','utf8'));
-assert.equal(pkg.version,'1.1.0-beta.1');assert.equal(pkg.build.productName,'Velt Browser Beta');
-assert.equal(pkg.build.win.target.length,1);assert.equal(pkg.build.win.target[0].target,'nsis');assert(!pkg.build.portable,'no portable build');assert(!pkg.scripts['dist:portable'],'no portable script');
+assert.equal(pkg.version,'1.1.10-beta.1');assert.equal(pkg.build.productName,'Velt Browser Beta');
+assert.equal(pkg.build.win.target.length,1);assert.equal(pkg.build.win.target[0].target,'nsis');assert.equal(pkg.scripts.build,'electron-builder --win');assert.equal(Object.keys(pkg.build).includes('nsis'),true);
 assert.equal(pkg.build.nsis.oneClick,false);
 assert.equal(pkg.build.nsis.allowToChangeInstallationDirectory,true);
 assert(pkg.build.publish[0].repo==='velt-browser');
@@ -58,3 +58,10 @@ assert.equal(news.parseNews('{"id":"h2","title":"x","link":"javascript:alert(1)"
 const ui=fs.readFileSync(__dirname+'/../src/ui.html','utf8');
 assert(ui.includes('newsbar')&&ui.includes('dismissNews'));
 console.log('beta/news ok');
+assert.equal(u.shouldSilentUpdate({autoUpdate:true,silentUpdate:true},false),true);
+assert.equal(u.shouldSilentUpdate({autoUpdate:true,silentUpdate:false},false),false);
+assert.equal(u.shouldSilentUpdate({autoUpdate:false,silentUpdate:true},false),false);
+assert.equal(u.shouldSilentUpdate({autoUpdate:true,silentUpdate:true},true),false,'manual visible');
+assert(u.silentInstallCommand('C:\\Temp\\Setup.exe','D:\\VeltBrowserBeta','D:\\VeltBrowserBeta\\Velt Browser Beta.exe').includes('/S'));
+assert(u.silentInstallCommand('a','b','c').includes('--velt-updated'));
+console.log('silent update ok');

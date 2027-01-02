@@ -3,8 +3,8 @@ const {VeltSearch,seedDocs,crawlSeeds}=require('./search');const searchUI=requir
 protocol.registerSchemesAsPrivileged([{scheme:'velt',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 const fs=require('fs'),path=require('path'),os=require('os');
 const {parseBookmarksJson,parseBookmarksHtml,parsePasswordsCsv}=require('./importers');
-const {HOME,isDuckUrl,rewriteDuck,normalizeInput,migrateStore,searchTemplate}=require('./navigation');const {THEMES,themeById,faviconFor,ensureCustomThemes,allThemes,resolveTheme,saveCustomTheme,deleteCustomTheme,sanitizeCustomTheme,themeToJson,parseThemeJson,ICON_IDS}=require('./themes');const forceDark=require('./force-dark');const tabDrag=require('./tab-drag');const homeTiles=require('./home-tiles');const sessionLib=require('./session');const pages=require('./pages');const {menuModel}=require('./menu');const {chromeUserAgent,ACCEPT_LANGUAGES}=require('./user-agent');const {viewBounds}=require('./fullscreen');const dlLib=require('./downloads');const defBrowser=require('./default-browser');const tabSleep=require('./tab-sleep');const suggestLib=require('./suggestions');const adblockLib=require('./adblock');const braveAdblock=require('./brave-adblock');const braveEngine=new braveAdblock.BraveAdblock();let braveStats=null;const ytAds=require('./youtube-ads');const privateMode=require('./private-mode');const updater=require('./updater');const branding=require('./branding');const newsLib=require('./news');let currentNews=null;const {execFile}=require('child_process');
-app.setName(branding.APP_NAME);if(process.platform==='win32'){try{app.setAppUserModelId(branding.APP_ID)}catch{}try{const d=branding.PROFILE_DIR;fs.mkdirSync(d,{recursive:true});app.setPath('userData',d)}catch{}}
+const {HOME,isDuckUrl,rewriteDuck,normalizeInput,migrateStore,searchTemplate}=require('./navigation');const {THEMES,themeById,faviconFor,ensureCustomThemes,allThemes,resolveTheme,saveCustomTheme,deleteCustomTheme,sanitizeCustomTheme,themeToJson,parseThemeJson,ICON_IDS}=require('./themes');const forceDark=require('./force-dark');const tabDrag=require('./tab-drag');const homeTiles=require('./home-tiles');const sessionLib=require('./session');const pages=require('./pages');const {menuModel}=require('./menu');const {chromeUserAgent,clientHintHeaders,ACCEPT_LANGUAGES}=require('./user-agent');const profileMigration=require('./profile-migration');const {viewBounds,exitPlan}=require('./fullscreen');const dlLib=require('./downloads');const defBrowser=require('./default-browser');const tabSleep=require('./tab-sleep');const navRecovery=require('./navigation-recovery');const suggestLib=require('./suggestions');const adblockLib=require('./adblock');const braveAdblock=require('./brave-adblock');const braveEngine=new braveAdblock.BraveAdblock();let braveStats=null;const ytAds=require('./youtube-ads');const privateMode=require('./private-mode');const updater=require('./updater');const branding=require('./branding');const shortcutIdentity=require('./shortcut-identity');const newsLib=require('./news');let currentNews=null;const {execFile}=require('child_process');
+app.setName(branding.APP_NAME);if(process.platform==='win32'){try{app.setAppUserModelId(branding.APP_ID)}catch{}try{if(app.isPackaged)shortcutIdentity.ensureShortcutIdentity({shell,fs,env:process.env,execPath:process.execPath,appId:branding.APP_ID,appName:branding.APP_NAME})}catch{}try{profileMigration.ensureProfile(branding.PROFILE_DIR,branding.LEGACY_PROFILE_DIR);app.setPath('userData',branding.PROFILE_DIR)}catch{}}
 // NE WebContentsForceDark: sötét oldalakon (YouTube) feketére fordítja a logó/sidebar SVG ikonokat.
 app.userAgentFallback=chromeUserAgent(process.versions.chrome);
 // Több ablak: minden ablak saját lap-listával, lap élőben kihúzható új/másik ablakba (mint Brave).
@@ -21,23 +21,25 @@ function themeIconImage(theme){
 }
 function applyThemeIcon(){const img=themeIconImage(resolveTheme(store));for(const w of windows)if(!w.win.isDestroyed())try{w.win.setIcon(img)}catch{}if(dlPopup&&!dlPopup.isDestroyed())try{dlPopup.setIcon(img)}catch{}if(restoreWin&&!restoreWin.isDestroyed())try{restoreWin.setIcon(img)}catch{}if(themePreviewWin&&!themePreviewWin.isDestroyed())try{themePreviewWin.setIcon(img)}catch{}}
 const gotLock=app.requestSingleInstanceLock();
-if(!gotLock)app.quit();
+if(!gotLock){app.quit();return}
 function urlsFromArgv(argv){return (argv||[]).filter(a=>/^(https?|file):\/\//i.test(a)||/\.html?$/i.test(a)).map(a=>/^https?:|^file:/i.test(a)?a:'file:///'+a.replace(/\\/g,'/'))}
 app.on('second-instance',(e,argv)=>{const urls=urlsFromArgv(argv);const W=windows.find(w=>!w.private&&!w.spare);if(!W){const nw=createWindow({url:urls[0]});urls.slice(1).forEach(u=>setTimeout(()=>createTab(nw,u),300))}else{if(W.win.isMinimized())W.win.restore();W.win.focus();urls.forEach(u=>createTab(W,u))}});
 app.on('open-url',(e,u)=>{e.preventDefault();const W=windows.find(w=>!w.private&&!w.spare);if(W)createTab(W,u);else createWindow({url:u})});
 const allTabs=()=>windows.flatMap(w=>w.tabs);
+try{if(process.platform==='win32')profileMigration.applyPending(branding.PROFILE_DIR)}catch(e){console.error('Profil migráció hiba',e)}
 const storeFile=()=>path.join(app.getPath('userData'),'domy-store.json');
-let store={bookmarks:[],homeTiles:null,customThemes:[],forceDarkOrigins:[],history:[],downloads:[],settings:{homepage:HOME,searchEngine:'google',search:'https://www.google.com/search?q=%s',settingsVersion:3,adblock:true,sleepMinutes:5,theme:'velt',showOwnThemes:true,restoreMode:'ask',askDownloadLocation:true,autoUpdate:true,updateChannel:'beta'},passwordsEnc:null,indexDocs:[],session:null,lastSession:null};
+let store={bookmarks:[],homeTiles:null,customThemes:[],forceDarkOrigins:[],history:[],downloads:[],settings:{homepage:HOME,searchEngine:'google',search:'https://www.google.com/search?q=%s',settingsVersion:3,adblock:true,sleepMinutes:5,theme:'velt',showOwnThemes:true,restoreMode:'ask',askDownloadLocation:true,autoUpdate:true,silentUpdate:true,updateChannel:'beta',passkeys:false},passwordsEnc:null,indexDocs:[],session:null,lastSession:null};
 try{Object.assign(store,JSON.parse(fs.readFileSync(storeFile(),'utf8')))}catch{
  for(const legacy of ['D:\\DomyBrowser\\profile\\domy-store.json',path.join(os.homedir(),'AppData','Roaming','DomyBrowser','domy-store.json')]){
   try{Object.assign(store,JSON.parse(fs.readFileSync(legacy,'utf8')));break}catch{}
  }
 }
-delete store.account;delete store.oauth;migrateStore(store);store.settings.askDownloadLocation=true;if(!store.settings.restoreMode)store.settings.restoreMode='ask';if(store.settings.autoUpdate===undefined)store.settings.autoUpdate=true;if(!store.settings.betaBrandingMigrated){store.settings.updateChannel='beta';store.settings.betaBrandingMigrated=true}if(!['stable','beta'].includes(store.settings.updateChannel))store.settings.updateChannel='beta';if(!Array.isArray(store.dismissedNewsIds))store.dismissedNewsIds=[];homeTiles.ensureTiles(store);ensureCustomThemes(store);forceDark.ensureDarkOrigins(store);if(!allThemes(store)[store.settings.theme])store.settings.theme='velt';
+delete store.account;delete store.oauth;migrateStore(store);store.settings.askDownloadLocation=true;if(!store.settings.restoreMode)store.settings.restoreMode='ask';if(store.settings.autoUpdate===undefined)store.settings.autoUpdate=true;if(store.settings.silentUpdate===undefined)store.settings.silentUpdate=true;if(store.settings.passkeys===undefined)store.settings.passkeys=false;if(!store.settings.betaBrandingMigrated){store.settings.updateChannel='beta';store.settings.betaBrandingMigrated=true}if(!['stable','beta'].includes(store.settings.updateChannel))store.settings.updateChannel='beta';if(!Array.isArray(store.dismissedNewsIds))store.dismissedNewsIds=[];homeTiles.ensureTiles(store);ensureCustomThemes(store);forceDark.ensureDarkOrigins(store);if(!allThemes(store)[store.settings.theme])store.settings.theme='velt';
 const lastSession=sessionLib.normalizeSession(store.session);store.lastSession=lastSession.tabCount?lastSession:sessionLib.normalizeSession(store.lastSession);
 const engine=new VeltSearch(store.indexDocs&&store.indexDocs.length?store.indexDocs:seedDocs());
 let saveTimer=null;const saveSoon=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(()=>{store.indexDocs=engine.toJSON();save()},800)};
 const save=()=>{try{const f=storeFile();fs.mkdirSync(path.dirname(f),{recursive:true});const tmp=f+'.tmp';fs.writeFileSync(tmp,JSON.stringify(store));try{fs.renameSync(tmp,f)}catch{fs.writeFileSync(f,JSON.stringify(store));try{fs.unlinkSync(tmp)}catch{}}return true}catch(e){console.error(e);return false}};
+function browserLog(msg){try{const f=path.join(app.getPath('userData'),'browser.log');try{if(fs.statSync(f).size>1048576)fs.renameSync(f,f+'.old')}catch{}fs.appendFileSync(f,new Date().toISOString()+' '+msg+'\n')}catch{}}
 function writeThemeFile(){try{const f=path.join(app.getPath('userData'),'velt-themes.json');const tmp=f+'.tmp';fs.writeFileSync(tmp,JSON.stringify({activeTheme:store.settings.theme,customThemes:store.customThemes},null,2));try{fs.renameSync(tmp,f)}catch{fs.writeFileSync(f,JSON.stringify({activeTheme:store.settings.theme,customThemes:store.customThemes},null,2));try{fs.unlinkSync(tmp)}catch{}}}catch(e){console.error(e)}}
 function verifyPersistedTheme(t){try{const disk=JSON.parse(fs.readFileSync(storeFile(),'utf8'));const found=(disk.customThemes||[]).find(x=>x.id===t.id);return !!found&&found.accent===t.accent&&disk.settings&&disk.settings.theme===t.id}catch{return false}}
 function openThemePreview(draft){themePreviewDraft=draft;if(themePreviewWin&&!themePreviewWin.isDestroyed()){themePreviewWin.webContents.reload();themePreviewWin.focus();return themePreviewWin}themePreviewWin=new BrowserWindow({icon:themeIconImage(draft),width:780,height:580,minWidth:420,minHeight:360,alwaysOnTop:true,title:'Téma élő előnézet – Velt Browser Beta',backgroundColor:draft.homeBg||draft.bg||'#0d1017',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,sandbox:true}});themePreviewWin.setMenuBarVisibility(false);themePreviewWin.loadURL('velt://theme-preview');themePreviewWin.on('closed',()=>{themePreviewWin=null});return themePreviewWin}
@@ -46,7 +48,8 @@ setImmediate(()=>{try{const lists=braveAdblock.loadFromBrave(braveEngine,{fallba
 let sessionTimer=null;function saveSession(){clearTimeout(sessionTimer);sessionTimer=setTimeout(()=>{const snap=sessionLib.snapshot(windows.filter(w=>!w.private&&!w.spare));if(snap.tabCount){store.session=snap;save()}},250)}
 const wiredSessions=new WeakSet();let veltProtocolHandler=null;const protocolSessions=new WeakSet();function registerVeltProtocol(s){if(!veltProtocolHandler||!s||protocolSessions.has(s))return;protocolSessions.add(s);try{s.protocol.handle('velt',veltProtocolHandler)}catch{}}
 function setupSession(s=session.defaultSession){try{s.setUserAgent(chromeUserAgent(process.versions.chrome),ACCEPT_LANGUAGES)}catch{}registerVeltProtocol(s);if(wiredSessions.has(s))return;wiredSessions.add(s);
- s.webRequest.onBeforeRequest((d,cb)=>{if(isDuckUrl(d.url)){const t=allTabs().find(x=>x.view.webContents.id===d.webContentsId);if(t)setImmediate(()=>t.view.webContents.loadURL(rewriteDuck(d.url)));return cb({cancel:true})}if(store.settings.adblock){const srcTab=allTabs().find(x=>x.view.webContents.id===d.webContentsId);if(adblockLib.shouldBlock(d.url,d.resourceType)||braveEngine.shouldBlock(d.url,d.resourceType,srcTab?srcTab.url:d.referrer,d.method))return cb({cancel:true})}cb({})});
+ s.webRequest.onBeforeSendHeaders((d,cb)=>{const h={...d.requestHeaders};for(const k of Object.keys(h))if(/^sec-ch-ua/i.test(k)||/^user-agent$/i.test(k))delete h[k];h['User-Agent']=chromeUserAgent(process.versions.chrome);Object.assign(h,clientHintHeaders(process.versions.chrome));cb({requestHeaders:h})});
+ s.webRequest.onBeforeRequest((d,cb)=>{if(isDuckUrl(d.url)){const t=allTabs().find(x=>x.view.webContents.id===d.webContentsId);if(t)setImmediate(()=>t.view.webContents.loadURL(rewriteDuck(d.url)));return cb({cancel:true})}if(store.settings.adblock&&!navRecovery.isGoogleAuthUrl(d.url)){const srcTab=allTabs().find(x=>x.view.webContents.id===d.webContentsId);if(adblockLib.shouldBlock(d.url,d.resourceType)||braveEngine.shouldBlock(d.url,d.resourceType,srcTab?srcTab.url:d.referrer,d.method))return cb({cancel:true})}cb({})});
  s.on('will-download',(e,item,wc)=>{
   const dir=app.getPath('downloads');try{fs.mkdirSync(dir,{recursive:true})}catch{}
   const filename=dlLib.safeFilename(item.getFilename(),item.getURL());
@@ -60,11 +63,25 @@ function setupSession(s=session.defaultSession){try{s.setUserAgent(chromeUserAge
   item.once('done',(ev,state)=>{rec.received=item.getReceivedBytes();rec.total=item.getTotalBytes()||rec.total;rec.path=item.getSavePath()||rec.path;rec.title=path.basename(rec.path)||rec.title;rec.state=state;rec.paused=false;rec.meta=state==='completed'?'kész · '+dlLib.fmtBytes(rec.received):state==='cancelled'?'megszakítva':'hiba ('+state+')';downloadItems.delete(rec.id);if(!rec.private)save();sendState()});});}
 const downloadItems=new Map();let privateDownloads=[];
 function sendState(W){saveSession();const list=W?[W]:windows;for(const w of list){if(w.win.isDestroyed())continue;w.win.webContents.send('state',{tabs:w.tabs.map(t=>{const pr=tabSleep.preserved(t);return{id:t.id,title:pr.title||'Új lap',url:pr.url||'',loading:t.slept?false:t.loading,favicon:pr.favicon||faviconFor(pr.url),muted:t.view?.webContents.isAudioMuted(),pinned:!!t.pinned,slept:!!t.slept}}),private:!!w.private,theme:resolveTheme(store),active:w.active,darkOn:(()=>{const at=w.tabs.find(x=>x.id===w.active);return at?forceDark.isDarkFor(store,at.url,w.private?privateDarkOrigins:null):false})(),darkOrigin:(()=>{const at=w.tabs.find(x=>x.id===w.active);return at?forceDark.originOf(at.url):''})(),bookmarks:store.bookmarks,history:w.private?[]:store.history.slice(0,50),settings:store.settings,adblockStats:braveStats,pwCount:w.private?0:(store._pwCount||0),downloads:(w.private?privateDownloads:(store.downloads||[])).slice(0,20),maximized:w.win.isMaximized(),news:w.private?null:currentNews})}if(dlPopup&&!dlPopup.isDestroyed()&&dlPopupOwner)dlPopup.webContents.send('state',{downloads:(dlPopupOwner.private?privateDownloads:(store.downloads||[])).slice(0,20),theme:resolveTheme(store),private:!!dlPopupOwner.private})}
-function bounds(W){const [w,h]=W.win.getContentSize();const b=viewBounds({fullscreen:W.fullscreen||W.win.isFullScreen(),htmlFullscreen:W.htmlFullscreen,dropdownHeight:W.dropdownHeight||0},w,h);if(currentNews&&!W.private&&!W.fullscreen&&!W.win.isFullScreen()&&!W.htmlFullscreen)b.height=Math.max(0,b.height-38);return b}
+function bounds(W){const [w,h]=W.win.getContentSize();const b=viewBounds({fullscreen:W.fullscreen||W.win.isFullScreen(),htmlFullscreen:W.htmlFullscreen,dropdownHeight:W.dropdownHeight||0,chromeReveal:!!W.chromeReveal},w,h);if(currentNews&&!W.private&&!W.fullscreen&&!W.win.isFullScreen()&&!W.htmlFullscreen)b.height=Math.max(0,b.height-38);return b}
 function fitActive(W){const t=W.tabs.find(x=>x.id===W.active);if(t&&!W.win.isDestroyed())t.view.setBounds(bounds(W))}
+function hideChromeReveal(W){if(W.chromeRevealTimer){clearTimeout(W.chromeRevealTimer);W.chromeRevealTimer=null}if(W.chromeReveal){W.chromeReveal=false;fitActive(W)}}
+function revealChrome(W){if(!W||W.win.isDestroyed()||(!W.htmlFullscreen&&!W.win.isFullScreen()))return;W.chromeReveal=true;fitActive(W);clearTimeout(W.chromeRevealTimer);W.chromeRevealTimer=setTimeout(()=>hideChromeReveal(W),3000)}
+function exitFullscreen(W){
+ if(!W||W.win.isDestroyed())return false;
+ const plan=exitPlan({fullscreen:W.win.isFullScreen(),htmlFullscreen:W.htmlFullscreen});
+ if(!plan.exitHtml&&!plan.exitWindow)return false;
+ const src=W.tabs.find(x=>x.id===W.htmlFullscreenTabId)||W.tabs.find(x=>x.id===W.active);
+ W.htmlFullscreen=false;W.htmlFullscreenTabId=null;W.wasFullScreenBeforeHtml=false;hideChromeReveal(W);
+ if(plan.exitHtml&&src&&!src.view.webContents.isDestroyed())src.view.webContents.executeJavaScript('document.exitFullscreen&&document.exitFullscreen().catch(()=>{})').catch(()=>{});
+ if(plan.exitWindow&&W.win.isFullScreen())W.win.setFullScreen(false);
+ W.fullscreen=false;fitActive(W);setTimeout(()=>fitActive(W),60);setTimeout(()=>fitActive(W),250);
+ return true;
+}
+function toggleFullscreen(W){if(!exitFullscreen(W)&&W&&!W.win.isDestroyed())W.win.setFullScreen(true)}
 function focusOmni(W){if(W&&!W.win.isDestroyed()){W.win.webContents.focus();W.win.webContents.send('focus-omni')}}
 function normalize(v){return normalizeInput(v,store.settings)}
-async function applyCosmetic(t){try{const wc=t.view.webContents;if(!/^https?:/.test(t.url||''))return;const css=adblockLib.COSMETIC_CSS+'\n'+braveEngine.cosmeticCssFor(t.url)+(ytAds.isYouTubeUrl(t.url)?'\n'+ytAds.YOUTUBE_CSS:'');if(store.settings.adblock){if(!t.cosmeticKey)t.cosmeticKey=await wc.insertCSS(css);if(ytAds.isYouTubeUrl(t.url))wc.executeJavaScript(ytAds.YOUTUBE_SCRIPT).catch(()=>{})}else if(t.cosmeticKey){await wc.removeInsertedCSS(t.cosmeticKey);t.cosmeticKey=null}if(ytAds.isYouTubeUrl(t.url))wc.executeJavaScript('window.__veltAdblockEnabled='+!!store.settings.adblock).catch(()=>{})}catch{}}
+async function applyCosmetic(t){try{const wc=t.view.webContents;if(!/^https?:/.test(t.url||''))return;const css=adblockLib.COSMETIC_CSS+'\n'+braveEngine.cosmeticCssFor(t.url)+(ytAds.isYouTubeUrl(t.url)?'\n'+ytAds.YOUTUBE_CSS:'');if(store.settings.adblock&&!t.noCosmeticOnce&&!navRecovery.isGoogleAuthUrl(t.url)){if(!t.cosmeticKey)t.cosmeticKey=await wc.insertCSS(css);if(ytAds.isYouTubeUrl(t.url))wc.executeJavaScript(ytAds.YOUTUBE_SCRIPT).catch(()=>{})}else if(t.cosmeticKey){await wc.removeInsertedCSS(t.cosmeticKey);t.cosmeticKey=null}if(ytAds.isYouTubeUrl(t.url))wc.executeJavaScript('window.__veltAdblockEnabled='+!!store.settings.adblock).catch(()=>{})}catch{}}
 async function applyDark(t){
  try{
   const wc=t.view.webContents;if(wc.isDestroyed())return;
@@ -82,23 +99,49 @@ function toggleForceDark(W){
  allTabs().filter(x=>forceDark.originOf(x.url)===origin&&!!x.private===!!W.private).forEach(applyDark);
  sendState();
 }
+
+function navigateHistory(t,dir){
+ const wc=t.view.webContents;
+ try{
+  if(t.slept){const u=tabSleep.wakeTab(t);if(u){wc.loadURL(rewriteDuck(u));return}}
+  const nh=wc.navigationHistory;const entries=nh.getAllEntries?nh.getAllEntries():[];const idx=nh.getActiveIndex?nh.getActiveIndex():-1;
+  const off=navRecovery.historyOffset(entries,idx,dir);
+  browserLog('history dir='+dir+' idx='+idx+' off='+off+' url='+(t.url||''));
+  if(off&&nh.goToOffset)nh.goToOffset(off);
+  else if(dir<0&&nh.canGoBack())nh.goBack();
+  else if(dir>0&&nh.canGoForward())nh.goForward();
+  else if(t.url&&!navRecovery.isBlankUrl(t.url))wc.loadURL(rewriteDuck(t.url));
+ }catch(e){browserLog('history error '+e);try{wc.reload()}catch{}}
+}
+async function checkBlank(t){
+ try{
+  const wc=t.view.webContents;if(wc.isDestroyed()||t.slept||wc.isLoading())return;
+  const info=await wc.executeJavaScript(`({text:(document.body?document.body.innerText:'').trim().length,children:document.body?document.body.children.length:0,url:location.href})`);
+  if(navRecovery.shouldRecoverBlank({url:info.url,textLength:info.text,childCount:info.children,attempts:t.blankAttempts||0})){
+   t.blankAttempts=(t.blankAttempts||0)+1;browserLog('blank recover attempt='+t.blankAttempts+' url='+info.url);
+   if(t.cosmeticKey){try{await wc.removeInsertedCSS(t.cosmeticKey)}catch{}t.cosmeticKey=null}
+   t.noCosmeticOnce=true;wc.reload();
+  }else if(info.text>10)t.blankAttempts=0;
+ }catch(e){browserLog('blank check error '+e)}
+}
 function wireTab(W,t){
  const wc=t.view.webContents;
- wc.setWindowOpenHandler(({url})=>{createTab(t.owner,url);return{action:'deny'}});
+ wc.setWindowOpenHandler(({url})=>{exitFullscreen(t.owner);createTab(t.owner,url);return{action:'deny'}});
  // HTML teljes képernyő (pl. YouTube videó): ablak is teljes képernyő, felső böngészősáv eltűnik.
- wc.on('enter-html-full-screen',()=>{const W=t.owner;W.wasFullScreenBeforeHtml=W.win.isFullScreen();W.htmlFullscreen=true;if(!W.wasFullScreenBeforeHtml)W.win.setFullScreen(true);fitActive(W);setTimeout(()=>fitActive(W),60);setTimeout(()=>fitActive(W),250)});
- wc.on('leave-html-full-screen',()=>{const W=t.owner;W.htmlFullscreen=false;if(!W.wasFullScreenBeforeHtml&&W.win.isFullScreen())W.win.setFullScreen(false);fitActive(W);setTimeout(()=>fitActive(W),60);setTimeout(()=>fitActive(W),250)});
+ wc.on('enter-html-full-screen',()=>{const W=t.owner;W.wasFullScreenBeforeHtml=W.win.isFullScreen();W.htmlFullscreen=true;W.htmlFullscreenTabId=t.id;W.chromeReveal=false;if(!W.wasFullScreenBeforeHtml)W.win.setFullScreen(true);fitActive(W);setTimeout(()=>fitActive(W),60);setTimeout(()=>fitActive(W),250)});
+ wc.on('leave-html-full-screen',()=>{const W=t.owner;if(W.htmlFullscreenTabId&&W.htmlFullscreenTabId!==t.id)return;W.htmlFullscreen=false;W.htmlFullscreenTabId=null;hideChromeReveal(W);if(!W.wasFullScreenBeforeHtml&&W.win.isFullScreen())W.win.setFullScreen(false);W.wasFullScreenBeforeHtml=false;fitActive(W);setTimeout(()=>fitActive(W),60);setTimeout(()=>fitActive(W),250)});
  wc.on('will-navigate',(e,u)=>{if(t.private&&privateMode.blockedInPrivate(u)){e.preventDefault();wc.loadURL('velt://private');return}if(isDuckUrl(u)){e.preventDefault();wc.loadURL(rewriteDuck(u))}});
  wc.on('will-redirect',(e,u)=>{if(isDuckUrl(u)){e.preventDefault();wc.loadURL(rewriteDuck(u))}});
  wc.on('page-favicon-updated',(e,favs)=>{if(t.slept)return;if(favs&&favs[0]){t.favicon=favs[0];sendState(t.owner)}});
  wc.on('before-input-event',(e,input)=>{if(input.type!=='keyDown')return;const k=(input.key||'').toLowerCase();
-  if(k==='f11'){e.preventDefault();if(t.owner.htmlFullscreen)wc.executeJavaScript('document.exitFullscreen&&document.exitFullscreen()').catch(()=>{});else t.owner.win.setFullScreen(!t.owner.win.isFullScreen());return}
+  if(k==='f11'){e.preventDefault();toggleFullscreen(t.owner);return}
+  if(k==='escape'&&(t.owner.htmlFullscreen||t.owner.win.isFullScreen())){e.preventDefault();exitFullscreen(t.owner);return}
   if(k==='f12'){e.preventDefault();wc.toggleDevTools();return}
   if(!input.control)return;
   if(k==='t'&&input.shift){e.preventDefault();reopenClosed(t.owner)}
   else if(k==='t'){e.preventDefault();createTab(t.owner)}
-  else if(k==='n'&&input.shift){e.preventDefault();createWindow({private:true})}
-  else if(k==='n'){e.preventDefault();createWindow()}
+  else if(k==='n'&&input.shift){e.preventDefault();exitFullscreen(t.owner);createWindow({private:true})}
+  else if(k==='n'){e.preventDefault();exitFullscreen(t.owner);createWindow()}
   else if(k==='l'){e.preventDefault();focusOmni(t.owner)}
   else if(k==='w'){e.preventDefault();closeTab(t.owner,t.id)}
   else if(k==='f'){e.preventDefault();findInPage(t.owner)}
@@ -112,19 +155,23 @@ function wireTab(W,t){
   else if(k==='-'){e.preventDefault();wc.setZoomLevel(wc.getZoomLevel()-0.5)}
   else if(k==='0'){e.preventDefault();wc.setZoomLevel(0)}});
  wc.on('dom-ready',()=>{t.cosmeticKey=null;t.darkKey=null;applyCosmetic(t);applyDark(t)});
+ wc.on('did-fail-load',(e,code,desc,u,isMain)=>{if(!isMain||code===-3)return;browserLog('did-fail-load '+code+' '+desc+' '+u);if((t.failAttempts||0)<1&&u&&!navRecovery.isBlankUrl(u)){t.failAttempts=(t.failAttempts||0)+1;setTimeout(()=>{try{wc.loadURL(u)}catch{}},700)}});
+ wc.on('render-process-gone',(e,d)=>{browserLog('render-process-gone '+JSON.stringify(d)+' url='+(t.url||''));t.loading=false;setTimeout(()=>{try{if(t.url&&!navRecovery.isBlankUrl(t.url))wc.loadURL(rewriteDuck(t.url));else wc.reload()}catch{}},500);sendState(t.owner)});
+ wc.on('unresponsive',()=>{browserLog('unresponsive url='+(t.url||''));setTimeout(()=>{try{wc.reload()}catch{}},1500)});
+ wc.on('did-finish-load',()=>{t.failAttempts=0;setTimeout(()=>checkBlank(t),1200);setTimeout(()=>checkBlank(t),3500)});
  wc.on('page-title-updated',(e,title)=>{if(t.slept||/^about:blank$/i.test(title||''))return;t.title=title;sendState(t.owner)});
  wc.on('did-navigate',(e,u)=>{if(tabSleep.isSleepBlank(t,u)){sendState(t.owner);return}if(isDuckUrl(u)){wc.loadURL(rewriteDuck(u));return}if(t.slept){t.slept=false;t.sleepState=null}t.url=u;t.favicon=faviconFor(u);if(!t.private&&/^https?:/.test(u)){store.history.unshift({url:u,title:t.title,at:Date.now()});store.history=store.history.slice(0,500);save()}sendState(t.owner)});
  wc.on('did-navigate-in-page',(e,u)=>{if(tabSleep.isSleepBlank(t,u))return;t.url=u;sendState(t.owner)});
  wc.on('did-start-loading',()=>{if(!t.slept)t.loading=true;sendState(t.owner)});wc.on('did-stop-loading',async()=>{t.loading=false;if(t.slept){sendState(t.owner);return}autofill(t);sendState(t.owner);
   if(!t.private&&/^https?:\/\//.test(t.url)){try{const d=await wc.executeJavaScript(`({title:document.title,text:(document.body?document.body.innerText:'').slice(0,20000)})`);if(engine.add({url:t.url,title:d.title||t.title,text:d.text,source:'visit'}))saveSoon()}catch{}}});
  wc.on('context-menu',(e,p)=>{Menu.buildFromTemplate([
-  {label:'Vissza',click:()=>wc.navigationHistory.goBack()},
-  {label:'Előre',click:()=>wc.navigationHistory.goForward()},
+  {label:'Vissza',click:()=>navigateHistory(t,-1)},
+  {label:'Előre',click:()=>navigateHistory(t,1)},
   {label:'Újratöltés',click:()=>wc.reload()},
   {type:'separator'},
   {label:'Link új lapban',visible:!!p.linkURL,click:()=>createTab(t.owner,p.linkURL)},
-  {label:'Link új ablakban',visible:!!p.linkURL,click:()=>createWindow({url:p.linkURL})},
-  {label:'Link privát ablakban',visible:!!p.linkURL,click:()=>createWindow({url:p.linkURL,private:true})},
+  {label:'Link új ablakban',visible:!!p.linkURL,click:()=>{exitFullscreen(t.owner);createWindow({url:p.linkURL})}},
+  {label:'Link privát ablakban',visible:!!p.linkURL,click:()=>{exitFullscreen(t.owner);createWindow({url:p.linkURL,private:true})}},
   {label:'Link mentése másként',visible:!!p.linkURL,click:()=>wc.downloadURL(p.linkURL)},
   {label:'Kép mentése',visible:!!p.srcURL&&p.mediaType==='image',click:()=>wc.downloadURL(p.srcURL)},
   {label:'Másolás',visible:!!p.selectionText,role:'copy'},
@@ -136,8 +183,9 @@ function wireTab(W,t){
  ]).popup()});
 }
 function createTab(W,url){
+ if(W.htmlFullscreen)exitFullscreen(W);
  url=rewriteDuck(url||store.settings.homepage);if(W.private)url=privateMode.privateUrl(url);
- const view=new WebContentsView({webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false,preload:path.join(__dirname,'youtube-ads-preload.js'),session:W.session||undefined}});
+ const view=new WebContentsView({webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false,preload:path.join(__dirname,'youtube-ads-preload.js'),additionalArguments:['--velt-passkeys='+(store.settings.passkeys?'1':'0')],session:W.session||undefined}});
  const t={id:nextId++,view,owner:W,title:'Új lap',url:url||store.settings.homepage,loading:false,favicon:faviconFor(url||''),last:Date.now(),slept:false,sleepState:null,private:!!W.private,pinned:false};
  try{view.webContents.setUserAgent(chromeUserAgent(process.versions.chrome))}catch{}
  W.tabs.push(t);W.win.contentView.addChildView(view);wireTab(W,t);
@@ -147,14 +195,14 @@ function adoptTab(W,t,index){
  if(!privateMode.canAdopt(W.private,t.private))return null;
  t.owner=W;W.tabs.splice(tabDrag.clampIndex(index,W.tabs.length),0,t);W.win.contentView.addChildView(t.view);activate(W,t.id);focusOmni(W);return t;
 }
-function activate(W,id){const prev=W.tabs.find(t=>t.id===W.active);if(prev&&prev.id!==id)prev.last=Date.now();W.active=id;W.tabs.forEach(t=>{const on=t.id===id;t.view.setVisible(on);if(on){t.view.setBounds(bounds(W));t.last=Date.now();if(t.slept){const u=tabSleep.wakeTab(t);if(u)t.view.webContents.loadURL(rewriteDuck(u))}}});sendState(W)}
+function activate(W,id){if(W.htmlFullscreen&&W.htmlFullscreenTabId&&W.htmlFullscreenTabId!==id)exitFullscreen(W);const prev=W.tabs.find(t=>t.id===W.active);if(prev&&prev.id!==id)prev.last=Date.now();W.active=id;W.tabs.forEach(t=>{const on=t.id===id;t.view.setVisible(on);if(on){t.view.setBounds(bounds(W));t.last=Date.now();if(t.slept){const u=tabSleep.wakeTab(t);if(u)t.view.webContents.loadURL(rewriteDuck(u))}}});sendState(W)}
 let closedTabs=[];
 function addBookmark(t){if(!t||!/^https?:/.test(t.url))return;if(!store.bookmarks.some(b=>b.url===t.url))store.bookmarks.push({title:t.title,url:rewriteDuck(t.url)});save();sendState()}
 function reopenClosed(W){if(W.private)return;const c=closedTabs.pop();if(c)createTab(W,c.url)}
 function findInPage(W){if(W&&!W.win.isDestroyed()){W.win.webContents.focus();W.win.webContents.send('find-mode')}}
 function closeTab(W,id){
  const i=W.tabs.findIndex(t=>t.id===id);if(i<0)return;
- const [t]=W.tabs.splice(i,1);if(!t.private&&/^https?:/.test(t.url)){closedTabs.push({url:t.url,title:t.title});closedTabs=closedTabs.slice(-25)}try{W.win.contentView.removeChildView(t.view)}catch{};t.view.webContents.close();
+ const [t]=W.tabs.splice(i,1);if(W.htmlFullscreenTabId===t.id)exitFullscreen(W);if(!t.private&&/^https?:/.test(t.url)){closedTabs.push({url:t.url,title:t.title});closedTabs=closedTabs.slice(-25)}try{W.win.contentView.removeChildView(t.view)}catch{};t.view.webContents.close();
  if(!W.tabs.length){W.win.close();return}
  if(W.active===id)activate(W,W.tabs[Math.max(0,i-1)].id);else sendState(W);
 }
@@ -163,7 +211,7 @@ function closeTab(W,id){
 // máshol az új ablak marad. Esc/pointercancel = vissza a forrásba.
 function detachTab(W,t){
  const i=W.tabs.indexOf(t);if(i<0)return -1;
- W.tabs.splice(i,1);try{W.win.contentView.removeChildView(t.view)}catch{}
+ if(W.htmlFullscreenTabId===t.id)exitFullscreen(W);W.tabs.splice(i,1);try{W.win.contentView.removeChildView(t.view)}catch{}
  if(W.active===t.id&&W.tabs.length)activate(W,W.tabs[Math.max(0,i-1)].id);else sendState(W);
  return i;
 }
@@ -226,12 +274,12 @@ function tearOff(W,id,point){
 function createWindow(opts={}){
  const priv=!!opts.private;
  const win=new BrowserWindow({icon:themeIconImage(resolveTheme(store)),width:1400,height:900,x:opts.x,y:opts.y,show:!opts.spare,backgroundColor:priv?'#17102a':'#0d1017',title:'',frame:false,autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,sandbox:true}});
- const W={win,tabs:[],active:null,fullscreen:false,htmlFullscreen:false,wasFullScreenBeforeHtml:false,private:priv,spare:!!opts.spare,session:priv?(opts.session||session.fromPartition(privateMode.privatePartition())):null};windows.push(W);
+ const W={win,tabs:[],active:null,fullscreen:false,htmlFullscreen:false,htmlFullscreenTabId:null,chromeReveal:false,chromeRevealTimer:null,wasFullScreenBeforeHtml:false,private:priv,spare:!!opts.spare,session:priv?(opts.session||session.fromPartition(privateMode.privatePartition())):null};windows.push(W);
  if(priv){W.session.isPrivateDownloadSession=true;setupSession(W.session)}
  win.setMenuBarVisibility(false);win.loadFile(path.join(__dirname,'ui.html'));
  const fit=()=>fitActive(W);
  win.on('maximize',()=>{fit();sendState(W)});win.on('unmaximize',()=>{fit();sendState(W)});
- win.on('resize',fit);win.on('enter-full-screen',()=>{W.fullscreen=true;fit();setTimeout(fit,60)});win.on('leave-full-screen',()=>{W.fullscreen=false;fit();setTimeout(fit,60)});
+ win.on('resize',fit);win.on('enter-full-screen',()=>{W.fullscreen=true;fit();setTimeout(fit,60)});win.on('leave-full-screen',()=>{W.fullscreen=false;hideChromeReveal(W);fit();setTimeout(fit,60)});
  win.on('closed',()=>{windows=windows.filter(w=>w!==W);if(spareW===W)spareW=null;if(!W.spare&&!windows.some(w=>!w.spare)&&spareW&&!spareW.win.isDestroyed())spareW.win.close();if(activeDrag&&activeDrag.previewW===W&&activeDrag.sourceW!==W&&!activeDrag.sourceW.win.isDestroyed()){const d=activeDrag;activeDrag=null;adoptTab(d.sourceW,d.tab,d.origIndex)}if(priv&&W.session&&!windows.some(w=>w.private&&w.session===W.session)){try{W.session.clearStorageData();W.session.clearCache()}catch{}}});
  if(opts.adopt)adoptTab(W,opts.adopt);
  win.webContents.once('did-finish-load',()=>{
@@ -245,6 +293,13 @@ function getPasswords(){if(!store.passwordsEnc)return[];try{return JSON.parse(sa
 function setPasswords(list){store._pwCount=list.length;store.passwordsEnc=safeStorage.isEncryptionAvailable()?safeStorage.encryptString(JSON.stringify(list)).toString('base64'):null;save()}
 async function autofill(t){if(t.private)return;try{const host=new URL(t.url).hostname;const p=getPasswords().find(x=>{try{return new URL(x.url).hostname===host}catch{return false}});if(!p)return;await t.view.webContents.executeJavaScript(`(()=>{const u=document.querySelector('input[type=email],input[name*=user i],input[autocomplete=username]');const pw=document.querySelector('input[type=password]');if(u&&pw&&!pw.value){u.value=${JSON.stringify(p.username)};pw.value=${JSON.stringify(p.password)};u.dispatchEvent(new Event('input',{bubbles:true}));pw.dispatchEvent(new Event('input',{bubbles:true}))}})()`)}catch{}}
 function braveProfile(){const base=path.join(os.homedir(),'AppData','Local','BraveSoftware','Brave-Browser','User Data');for(const p of['Default','Profile 1','Profile 2']){const f=path.join(base,p,'Bookmarks');if(fs.existsSync(f))return path.join(base,p)}return null}
+async function migrateStableProfile(W){
+ const stableDir=profileMigration.STABLE_PROFILE,stableFile=path.join(stableDir,'domy-store.json');
+ if(!fs.existsSync(stableFile)){await dialog.showMessageBox(W.win,{type:'warning',title:'Stabil profil import',message:'Nem találtam stabil profilt itt: '+stableDir});return}
+ const r=await dialog.showMessageBox(W.win,{type:'question',buttons:['Importálás','Mégse'],defaultId:0,cancelId:1,title:'Stabil → Beta adatátvitel',message:'Átveszed a stabil Velt Browser adatait Betába?',detail:'Könyvjelző, előzmény, téma, csempék, munkamenet azonnal egyesül. Cookie/bejelentkezés a Beta következő indításakor másolódik át; előtte zárd be a stabil böngészőt. Beta profilról biztonsági mentés készül.'});
+ if(r.response!==0)return;
+ try{const stable=JSON.parse(fs.readFileSync(stableFile,'utf8'));const betaPw=getPasswords();let stablePw=[];try{if(stable.passwordsEnc)stablePw=JSON.parse(safeStorage.decryptString(Buffer.from(stable.passwordsEnc,'base64')))}catch{}store=profileMigration.mergeStore(store,stable);const pwSeen=new Set();setPasswords([...stablePw,...betaPw].filter(x=>{const k=(x.url||'')+'|'+(x.username||'');if(pwSeen.has(k))return false;pwSeen.add(k);return true}));save();writeThemeFile();profileMigration.schedule(branding.PROFILE_DIR,stableDir);sendState();let diskBm=-1;try{diskBm=(JSON.parse(fs.readFileSync(storeFile(),'utf8')).bookmarks||[]).length}catch{}if(diskBm<(stable.bookmarks||[]).length)throw new Error('Import mentése nem igazolódott visszaolvasással (könyvjelző lemezen: '+diskBm+')');await dialog.showMessageBox(W.win,{type:'info',title:'Import kész',message:'Adatok egyesítve és lemezre mentve: '+diskBm+' könyvjelző.',detail:'Cookie/bejelentkezés átviteléhez zárd be a stabil böngészőt, majd indítsd újra a Betát. Profil helye: '+branding.PROFILE_DIR})}catch(e){await dialog.showMessageBox(W.win,{type:'error',title:'Import hiba',message:String(e&&e.message||e)})}
+}
 async function importBrave(W){const prof=braveProfile();let bm=0;if(prof){try{const list=parseBookmarksJson(fs.readFileSync(path.join(prof,'Bookmarks'),'utf8'));const seen=new Set(store.bookmarks.map(b=>b.url));list.forEach(b=>{b.url=rewriteDuck(b.url);if(!seen.has(b.url)){store.bookmarks.push(b);bm++}})}catch(e){}}
  const r=await dialog.showMessageBox(W.win,{type:'info',title:'Brave import',message:`Könyvjelző importálva: ${bm}\n\nJelszavakhoz Brave-ben: Beállítások → Jelszavak → Exportálás (CSV), majd itt válaszd ki a fájlt. A jelszavak csak helyben, Windows DPAPI-val titkosítva tárolódnak, sehova nem küldjük.`,buttons:['CSV kiválasztása','Kihagyom']});
  if(r.response===0){const f=await dialog.showOpenDialog(W.win,{filters:[{name:'CSV/HTML/JSON',extensions:['csv','html','json']}]});if(!f.canceled){const text=fs.readFileSync(f.filePaths[0],'utf8');if(/\.csv$/i.test(f.filePaths[0])){const pw=parsePasswordsCsv(text);setPasswords([...getPasswords(),...pw]);dialog.showMessageBox(W.win,{message:`${pw.length} jelszó importálva helyben titkosítva. Töröld a CSV fájlt!`})}else{const list=f.filePaths[0].endsWith('.json')?parseBookmarksJson(text):parseBookmarksHtml(text);store.bookmarks.push(...list.map(b=>({...b,url:rewriteDuck(b.url)})))}}}
@@ -275,7 +330,7 @@ function regQueryProgId(proto){return new Promise(res=>execFile('reg.exe',['quer
 async function defaultBrowserStatus(){if(process.platform!=='win32')return false;const [h,hs]=await Promise.all([regQueryProgId('http'),regQueryProgId('https')]);return defBrowser.isDefaultFromProgIds(h,hs)}
 async function makeDefaultBrowser(W){
  if(process.platform!=='win32')return;
- const exe=process.execPath;const icon=fs.existsSync('D:\\VeltBrowser\\icon.ico')?'D:\\VeltBrowser\\icon.ico':exe;
+ const exe=process.execPath;const icon=exe;
  try{app.setAsDefaultProtocolClient('http',exe,['%1']);app.setAsDefaultProtocolClient('https',exe,['%1'])}catch{}
  let ok=true;for(const [k,n,v] of defBrowser.registryEntries(exe,icon))ok=(await regAdd(k,n,v))&&ok;
  const already=await defaultBrowserStatus();
@@ -310,12 +365,12 @@ function showMainMenu(W){
  const t=W.tabs.find(x=>x.id===W.active),wc=t?t.view.webContents:null;
  const zoomPct=wc?Math.round(Math.pow(1.2,wc.getZoomLevel())*100):100;
  const actions={
-  newTab:()=>createTab(W),newWindow:()=>createWindow(),privateWindow:()=>createWindow({private:true}),
+  newTab:()=>createTab(W),newWindow:()=>{exitFullscreen(W);createWindow()},privateWindow:()=>{exitFullscreen(W);createWindow({private:true})},
   history:()=>createTab(W,W.private?'velt://private':'velt://history'),downloads:()=>createTab(W,W.private?'velt://private':'velt://downloads'),
   bookmarks:()=>createTab(W,'velt://bookmarks'),restorePicker:()=>{if(!showRestorePicker(W))dialog.showMessageBox(W.win,{message:'Nincs visszaállítható előző munkamenet.'})},
   reopenClosed:()=>reopenClosed(W),
   zoomOut:()=>wc&&wc.setZoomLevel(wc.getZoomLevel()-0.5),zoomIn:()=>wc&&wc.setZoomLevel(wc.getZoomLevel()+0.5),
-  zoomReset:()=>wc&&wc.setZoomLevel(0),fullscreen:()=>W.win.setFullScreen(!W.win.isFullScreen()),
+  zoomReset:()=>wc&&wc.setZoomLevel(0),fullscreen:()=>toggleFullscreen(W),
   adblock:()=>{store.settings.adblock=!store.settings.adblock;save();allTabs().forEach(applyCosmetic);sendState()},
   find:()=>findInPage(W),print:()=>wc&&wc.print(),
   muteTab:()=>{if(wc){wc.setAudioMuted(!wc.isAudioMuted());sendState(W)}},
@@ -336,27 +391,28 @@ function showMainMenu(W){
 
 let updateChecking=false;
 async function checkForUpdates(manual=false){
- if(updateChecking)return;updateChecking=true;
+ if(updateChecking)return;updateChecking=true;const silent=updater.shouldSilentUpdate(store.settings,manual);
  const W=windows.find(w=>!w.private&&!w.spare);
  try{
   const channel=store.settings.updateChannel==='beta'?'beta':'stable';const r=await net.fetch(channel==='beta'?updater.API_ALL:updater.API,{headers:{accept:'application/vnd.github+json','user-agent':'VeltBrowser/'+app.getVersion()},signal:AbortSignal.timeout(12000)});
   if(!r.ok)throw new Error('GitHub HTTP '+r.status);
   const info=updater.pickRelease(await r.json(),app.getVersion(),channel);
   if(!info){if(manual&&W)dialog.showMessageBox(W.win,{type:'info',title:'Velt Browser Beta frissítés',message:'Naprakész vagy.',detail:'Jelenlegi verzió: '+branding.DISPLAY_VERSION});return}
-  if(!W)return;
-  const res=await dialog.showMessageBox(W.win,{type:'info',title:'Új Velt Browser Beta verzió',message:'Elérhető: '+info.displayVersion+' (most: '+branding.DISPLAY_VERSION+')',detail:(info.notes?info.notes+'\n\n':'')+'Letöltsem a telepítőt (setup.exe)? Telepítés előtt rákérdezek, nem indul újra magától.',buttons:['Letöltés','Később'],defaultId:0,cancelId:1});
-  if(res.response!==0)return;
-  const dir=app.getPath('downloads');fs.mkdirSync(dir,{recursive:true});
+  if(!silent&&!W)return;
+  if(!silent){const res=await dialog.showMessageBox(W.win,{type:'info',title:'Új Velt Browser Beta verzió',message:'Elérhető: '+info.displayVersion+' (most: '+branding.DISPLAY_VERSION+')',detail:(info.notes?info.notes+'\n\n':'')+'Letöltsem a telepítőt (setup.exe)? Telepítés előtt rákérdezek, nem indul újra magától.',buttons:['Letöltés','Később'],defaultId:0,cancelId:1});
+  if(res.response!==0)return;}
+  const dir=silent?path.join(app.getPath('temp'),'VeltBrowserBetaUpdate'):app.getPath('downloads');fs.mkdirSync(dir,{recursive:true});
   const dest=path.join(dir,info.asset.name.replace(/[^\w.\-]+/g,'-'));
   const dl=await net.fetch(info.asset.url,{headers:{'user-agent':'VeltBrowser/'+app.getVersion()}});
   if(!dl.ok||!dl.body)throw new Error('letöltés HTTP '+dl.status);
   const buf=Buffer.from(await dl.arrayBuffer());
   if(info.asset.size&&buf.length!==info.asset.size)throw new Error('méret eltérés: '+buf.length+' / '+info.asset.size);
   fs.writeFileSync(dest,buf);
-  const res2=await dialog.showMessageBox(W.win,{type:'info',title:'Frissítés letöltve',message:'Velt Browser Beta '+info.displayVersion+' telepítő letöltve.',detail:dest+'\n\nTelepítsem most? A böngésző bezárul, a telepítő elindul. Profil és könyvjelzők megmaradnak.',buttons:['Telepítés most','Később'],defaultId:0,cancelId:1});
-  if(res2.response!==0)return;
-  const {spawn}=require('child_process');
-  spawn(dest,[],{detached:true,stdio:'ignore'}).unref();
+  if(!silent){const res2=await dialog.showMessageBox(W.win,{type:'info',title:'Frissítés letöltve',message:'Velt Browser Beta '+info.displayVersion+' telepítő letöltve.',detail:dest+'\n\nTelepítsem most? A böngésző bezárul, a telepítő elindul. Profil és könyvjelzők megmaradnak.',buttons:['Telepítés most','Később'],defaultId:0,cancelId:1});
+  if(res2.response!==0)return;}
+  const {spawn}=require('child_process');save();
+  if(silent){const installDir=path.dirname(process.execPath);spawn('powershell.exe',['-NoProfile','-WindowStyle','Hidden','-Command',updater.silentInstallCommand(dest,installDir,process.execPath)],{detached:true,stdio:'ignore',windowsHide:true}).unref()}
+  else spawn(dest,[],{detached:true,stdio:'ignore'}).unref();
   setTimeout(()=>app.quit(),400);
  }catch(e){
   console.error('update check',e);
@@ -373,7 +429,7 @@ async function fetchNews(){
  }catch{}
 }
 
-app.whenReady().then(()=>{setupSession();
+app.whenReady().then(()=>{setupSession();if(process.platform==='win32'){for(const [k,n,v] of defBrowser.registryEntries(process.execPath,process.execPath))regAdd(k,n,v)}
  veltProtocolHandler=async req=>{const u=new URL(req.url); if(u.hostname==='favicon.ico'||u.pathname==='/favicon.ico')return new Response(fs.readFileSync(path.join(__dirname,'assets','favicon-beta.ico')),{headers:{'content-type':'image/x-icon'}}); if(u.hostname==='logo.png')return new Response(fs.readFileSync(path.join(__dirname,'assets','logo.png')),{headers:{'content-type':'image/png'}});
   if(u.hostname==='icon'){const id=path.basename(u.pathname,'.png');if(ICON_IDS.includes(id))return new Response(fs.readFileSync(path.join(__dirname,'assets','icons',id+'.png')),{headers:{'content-type':'image/png'}});return new Response('not found',{status:404})}
   const theme=resolveTheme(store);
@@ -386,11 +442,12 @@ app.whenReady().then(()=>{setupSession();
    if(q.get('restore')){store.settings.restoreMode=['ask','always','never'].includes(q.get('restore'))?q.get('restore'):'ask';save()}
    if(q.get('sleep')!==null){store.settings.sleepMinutes=Math.max(0,parseInt(q.get('sleep'))||0);save()}
    if(q.get('action')==='clear'){store.history=[];store.indexDocs=[];engine.docs?.clear?.();save()}
-   if(q.get('autoUpdate')!==null){store.settings.autoUpdate=q.get('autoUpdate')==='1';save()} if(q.get('channel')){store.settings.updateChannel=q.get('channel')==='beta'?'beta':'stable';save();setImmediate(fetchNews)}
+   if(q.get('autoUpdate')!==null){store.settings.autoUpdate=q.get('autoUpdate')==='1';save()} if(q.get('silentUpdate')!==null){store.settings.silentUpdate=q.get('silentUpdate')==='1';save()} if(q.get('channel')){store.settings.updateChannel=q.get('channel')==='beta'?'beta':'stable';save();setImmediate(fetchNews)}
    if(q.get('action')==='check-update')setImmediate(()=>checkForUpdates(true));
    if(q.get('action')==='import'&&windows[0])setImmediate(()=>importBrave(windows[0]));
+   if(q.get('action')==='migrate-stable'&&windows[0])setImmediate(()=>migrateStableProfile(windows[0]));
    if(q.get('action')==='default-browser'&&windows[0])setImmediate(()=>makeDefaultBrowser(windows[0]));
-   if(q.get('askDownload')!==null){store.settings.askDownloadLocation=q.get('askDownload')==='1';save();sendState()}
+   if(q.get('passkeys')!==null){store.settings.passkeys=q.get('passkeys')==='1';save();sendState()} if(q.get('askDownload')!==null){store.settings.askDownloadLocation=q.get('askDownload')==='1';save();sendState()}
    return html(pages.settingsPage({settings:store.settings,theme,themes:allThemes(store),customThemes:ensureCustomThemes(store),pwCount:getPasswords().length,bookmarkCount:store.bookmarks.length,version:branding.DISPLAY_VERSION}));}
   if(u.hostname==='home-tile'){
    const q=u.searchParams,act=q.get('action');let ok=false;
@@ -458,10 +515,10 @@ app.whenReady().then(()=>{setupSession();
   const results=u.hostname==='search'?engine.search(q):null;
   return new Response(searchUI.page({q:u.hostname==='search'?q:'',results,stats:engine.stats(),bookmarks:store.bookmarks,homeTiles:homeTiles.ensureTiles(store),theme:resolveTheme(store)}),{headers:{'content-type':'text/html; charset=utf-8'}})};registerVeltProtocol(session.defaultSession);windows.forEach(w=>registerVeltProtocol(w.session));
  store.bookmarks.forEach(b=>engine.add({url:b.url,title:b.title,text:b.title,source:'bookmark'}));saveSoon();
- if(store.settings.autoUpdate!==false)setTimeout(()=>checkForUpdates(false),8000);setTimeout(fetchNews,3000);setInterval(fetchNews,6*60*60*1000);
+ if(store.settings.autoUpdate!==false)setTimeout(()=>checkForUpdates(false),1500);setTimeout(fetchNews,3000);setInterval(fetchNews,6*60*60*1000);
  const startUrls=urlsFromArgv(process.argv.slice(1));const firstW=createWindow({url:startUrls[0]});setTimeout(ensureSpare,2500);startUrls.slice(1).forEach(u=>setTimeout(()=>createTab(firstW,u),800));
  if(store.lastSession&&store.lastSession.tabCount){
-  if(store.settings.restoreMode==='always')setTimeout(()=>doRestore(sessionLib.pick(store.lastSession,sessionLib.allKeys(store.lastSession)),firstW),600);
+  if(process.argv.includes('--velt-updated')||store.settings.restoreMode==='always')setTimeout(()=>doRestore(sessionLib.pick(store.lastSession,sessionLib.allKeys(store.lastSession)),firstW),600);
   else if(store.settings.restoreMode!=='never')setTimeout(()=>showRestorePicker(firstW),700);
  }
  const suggestCache=new Map();
@@ -476,6 +533,7 @@ app.whenReady().then(()=>{setupSession();
   }
   return suggestLib.mergeSuggestions(q,local,remote,8);
  });
+ ipcMain.on('fullscreen-top',(e,show)=>{for(const W of windows){const t=W.tabs.find(x=>x.view.webContents.id===e.sender.id);if(t){if(show)revealChrome(W);else hideChromeReveal(W);break}}});
  ipcMain.handle('nav',(e,a,v)=>{
   if(a==='dismissNews'&&currentNews){store.dismissedNewsIds=[...(store.dismissedNewsIds||[]),currentNews.id].slice(-50);currentNews=null;save();windows.forEach(w=>fitActive(w));sendState();return}
   if(a==='newsLink'&&currentNews&&currentNews.link){const W=windows.find(w=>w.win.webContents.id===e.sender.id);if(W)createTab(W,currentNews.link);return}
@@ -497,14 +555,14 @@ app.whenReady().then(()=>{setupSession();
   const t=W.tabs.find(x=>x.id===W.active);const wc=t?t.view.webContents:null;
   if(a==='dropdown'){W.dropdownHeight=Math.max(0,Math.min(360,Number(v)||0));fitActive(W);return}
   if(a==='go'&&wc){t.slept=false;t.sleepState=null;wc.loadURL(normalize(v))}
-  if(a==='back'&&wc)wc.navigationHistory.goBack();
-  if(a==='fwd'&&wc)wc.navigationHistory.goForward();
+  if(a==='back'&&wc)navigateHistory(t,-1);
+  if(a==='fwd'&&wc)navigateHistory(t,1);
   if(a==='reload'&&wc){if(t.slept){const u=tabSleep.wakeTab(t);wc.loadURL(rewriteDuck(u))}else wc.reload()}
   if(a==='home'&&wc){wc.loadURL(rewriteDuck(store.settings.homepage));focusOmni(W)}
   if(a==='engine'){store.settings.searchEngine=store.settings.searchEngine==='google'?'velt':'google';store.settings.search=searchTemplate(store.settings.searchEngine);save();sendState()}
   if(a==='new')createTab(W,v);
-  if(a==='newWindow')createWindow({url:v});
-  if(a==='privateWindow')createWindow({private:true});
+  if(a==='newWindow'){exitFullscreen(W);createWindow({url:v})}
+  if(a==='privateWindow'){exitFullscreen(W);createWindow({private:true})}
   if(a==='reopenClosed')reopenClosed(W);
   if(a==='tearoff'&&v&&typeof v==='object')tearOff(W,v.id,{x:v.x,y:v.y});
   if(a==='dragWarm')ensureSpare();
@@ -534,7 +592,9 @@ app.whenReady().then(()=>{setupSession();
     {label:'Többi lap bezárása',click:()=>{[...W.tabs].filter(x=>x.id!==tt.id&&!x.pinned).forEach(x=>closeTab(W,x.id))}},
   ]).popup({window:W.win})}
   if(a==='winMin')W.win.minimize();
-  if(a==='winMax')W.win.isMaximized()?W.win.unmaximize():W.win.maximize();
+  if(a==='fullscreenToggle')toggleFullscreen(W);
+   if(a==='exitFullscreen')exitFullscreen(W);
+   if(a==='winMax'){if(W.htmlFullscreen||W.win.isFullScreen())exitFullscreen(W);else W.win.isMaximized()?W.win.unmaximize():W.win.maximize()}
   if(a==='winClose')W.win.close();
  });
 });

@@ -36,3 +36,7 @@ assert(main.includes('setSaveDialogOptions(dlLib.saveDialogOptions(dest))'),'alw
 assert(!main.includes('item.setSavePath(dest)'),'no silent save path');
 assert(main.includes('store.settings.askDownloadLocation=true'),'existing profile migrated to ask');
 console.log('downloads/default-browser/ui OK');
+assert(reg.some(([k,n,v])=>n==='FriendlyAppName'&&v==='Velt Browser Beta'));
+assert(reg.some(([k,n,v])=>k.includes('MuiCache')&&n.endsWith('.FriendlyAppName')&&v==='Velt Browser Beta'));
+assert(reg.some(([k,n])=>k.includes('OpenWithProgids')&&n==='VeltBrowserBetaHTML'));
+assert(fs.existsSync(path.join(__dirname,'../build/installer.nsh')));

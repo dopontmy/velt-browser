@@ -38,14 +38,14 @@ button{transition:background .15s,transform .12s}button:active{transform:scale(.
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style><style id="velt-custom-css">${sanitizeCss(theme.css)}</style></head><body>
 <nav class="top"><a href="velt://search">Velt Search</a><a href="velt://crawl">Crawler</a></nav>
-<main><div style="display:inline-block;padding:6px 14px;border:1px solid #f59e0b;border-radius:999px;color:#fbbf24;background:rgba(245,158,11,.12);font-weight:900;letter-spacing:.12em;margin-bottom:14px">VELT BROWSER BÉTA · 1.1.0 Beta</div><div class="clock" id="clock">--:--</div><div class="date" id="date"></div>
+<main><div style="display:inline-block;padding:6px 14px;border:1px solid #f59e0b;border-radius:999px;color:#fbbf24;background:rgba(245,158,11,.12);font-weight:900;letter-spacing:.12em;margin-bottom:14px">VELT BROWSER BÉTA · 1.1.10 Beta</div><div class="clock" id="clock">--:--</div><div class="date" id="date"></div>
 <form action="https://www.google.com/search" method="get"><input name="q" placeholder="Keresés Google-ben"><button title="Keresés">⌕</button></form>
 <div class="tiles" id="tiles">${tiles}</div><div id="editHint">Szerkesztés: húzd a csempéket a sorrendhez (előrébb/hátrébb), ✎ szerkesztés, × eltávolítás, + hozzáadás.</div></main><button id="editTilesBtn" title="Kezdőlap csempék szerkesztése">✎ Szerkesztés</button>
 <div id="tileModal" role="dialog" aria-modal="true"><div class="modalcard"><h2 id="tileModalTitle">Saját csempe hozzáadása</h2>
 <label>Név</label><input id="tileTitle" placeholder="Pl. Kick">
 <label>Webcím</label><input id="tileUrl" placeholder="kick.com/domydev" list="bookmarkUrls"><datalist id="bookmarkUrls">${bmOptions}</datalist>
 <div class="modalrow"><button class="ghost" id="tileCancel">Mégse</button><button id="tileSave">Mentés</button></div></div></div>
-<div class="stats">🛡 <b>${stats.docs}</b> oldal a saját indexben</div><div class="ver">Velt Browser Beta · 1.1.0 Beta</div>
+<div class="stats">🛡 <b>${stats.docs}</b> oldal a saját indexben</div><div class="ver">Velt Browser Beta · 1.1.10 Beta</div>
 <script>let editIndex=-1;const modal=document.getElementById('tileModal'),tt=document.getElementById('tileTitle'),tu=document.getElementById('tileUrl');
 const openTile=(i=-1,title='',url='')=>{editIndex=i;document.getElementById('tileModalTitle').textContent=i<0?'Saját csempe hozzáadása':'Csempe szerkesztése';tt.value=title;tu.value=url;modal.classList.add('open');setTimeout(()=>tt.focus(),30)};
 document.getElementById('addTile').onclick=()=>openTile();

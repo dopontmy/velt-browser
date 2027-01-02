@@ -19,6 +19,8 @@ function parseRelease(release,currentVersion,channel='stable'){
   notes:String(release.body||'').slice(0,2000),url:release.html_url||'',
   asset:{name:asset.name,url:asset.browser_download_url,size:asset.size||0}};
 }
-module.exports={REPO,API,API_ALL,parseVersion,compareVersions,pickSetupAsset,parseRelease};
+function shouldSilentUpdate(settings,manual){return !manual&&settings&&settings.autoUpdate!==false&&settings.silentUpdate!==false}
+function silentInstallCommand(setupPath,installDir,exePath){const q=v=>"'"+String(v).replace(/'/g,"''")+"'";return `Start-Sleep -Milliseconds 1200; Start-Process -FilePath ${q(setupPath)} -ArgumentList '/S',('/D='+${q(installDir)}) -Wait; Start-Process -FilePath ${q(exePath)} -ArgumentList '--velt-updated'`}
+module.exports={REPO,API,API_ALL,parseVersion,compareVersions,pickSetupAsset,parseRelease,shouldSilentUpdate,silentInstallCommand};
 function pickRelease(list,currentVersion,channel='stable'){const arr=Array.isArray(list)?list:[list];let best=null;for(const r of arr){const i=parseRelease(r,currentVersion,channel);if(i&&(!best||compareVersions(i.version,best.version)>0))best=i}return best}
 module.exports.pickRelease=pickRelease;

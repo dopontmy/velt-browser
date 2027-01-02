@@ -1,0 +1,39 @@
+name: Build Velt Browser Beta (Windows)
+on:
+  push:
+    tags: ['v*-beta*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build Windows setup.exe
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: velt-browser-beta-windows
+          if-no-files-found: error
+          path: |
+            dist/VeltBrowser-Beta-Setup-*.exe
+            dist/latest.yml
+      - name: Beta Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Velt Browser Beta ${{ github.ref_name }}
+          prerelease: true
+          body_path: RELEASE-NOTES-v1.1.2.md
+          files: |
+            dist/VeltBrowser-Beta-Setup-*.exe
+            dist/latest.yml
